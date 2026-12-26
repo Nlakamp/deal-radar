@@ -28,12 +28,14 @@ Then edit `config.json`:
 - `facebook.queries`: what they'd type into Marketplace search, one per model.
 - `gumtree`: `location_id` is Gumtree's region id (3008303 = Perth). For other cities, look it up from a Gumtree
   search URL, or set `"enabled": false` to skip Gumtree.
+- `facebook.full_ads`: how many of the most promising Facebook listings to read in full (default 40, 0 = off). Search
+  results carry no description, so faults named only in the ad text need this. About US$0.0124 each.
 - Keep `budget_usd` at 4 unless they say otherwise.
 
 ## Spending money: the rules
 
 - **Always tell them the worst-case cost before `fetch_listings.py` runs** (the script prints it) and wait for a yes.
-- Never raise `budget_usd`, `results_per_query` or `max_items` without asking.
+- Never raise `budget_usd`, `results_per_query`, `full_ads` or `max_items` without asking.
 - Never remove the spend cap (`maxTotalChargeUsd`) from `fetch_listings.py`.
 - Never ask for or use their Facebook login, cookies or password. The scraper reads public listings and doesn't need one.
 - Never put their Apify token in any file except `.env`, and never print it.

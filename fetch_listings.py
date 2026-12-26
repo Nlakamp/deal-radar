@@ -8,12 +8,19 @@ Spend safety (please don't remove these):
   * Every run is started with a hard spend cap that Apify itself enforces (maxTotalChargeUsd).
   * It prints the real cost at the end.
 
+Facebook search results have no description, so faults mentioned only in the ad text are invisible. After the
+search, a second pass buys the full ad for the most promising listings only (facebook.full_ads in config.json,
+default 40, 0 = off).
+
 Run:  python fetch_listings.py           (asks before spending)
       python fetch_listings.py --yes     (no question)
 Writes raw/fb.json and raw/gt.json.
 """
 import json
+import math
 import os
+import re
+import statistics
 import sys
 import time
 import urllib.parse
@@ -26,6 +33,9 @@ API = "https://api.apify.com/v2"
 FB_ACTOR = "apify~facebook-marketplace-scraper"   # official Apify actor, pay per listing
 GT_ACTOR = "memo23~gumtree-cheerio"               # Gumtree AU/UK/SA, pay per result
 FB_PER_ITEM = 0.0062                              # US$ per listing on the free plan (check the actor's Pricing tab)
+FB_DETAILS = 0.0062                               # US$ extra per listing for the "Listing details" add-on (free plan)
+FB_FULL_AD = FB_PER_ITEM + FB_DETAILS             # opening one ad later pays for the listing again, plus its details
+FULL_ADS_DEFAULT = 40
 GT_PER_ITEM = 0.00175                             # US$ per result
 
 
@@ -58,16 +68,60 @@ def wait(run, tok, label):
         time.sleep(10)
 
 
+FAULT_WORDS = (r"not running|non[- ]?runn|won'?t (start|run|idle)|doesn'?t (start|run)|no spark|seized|blown|knock|"
+               r"\bparts?\b|project|repair|broken|\bas[- ]is\b|needs|\bfix|mechanic|rebuil|no title|salvage")
+PLACEHOLDER_PRICE = 50                            # "$1" ads: the real price is hidden, so cheapness means nothing
+
+
+def pick_for_full_ad(items, cfg, limit):
+    """The listings most worth paying to read: a fault hinted at in the title first, then the cheapest for its search."""
+    pool, seen = [], set()
+    exclude = cfg.get("exclude") or r"$^"
+    for x in items:
+        title = x.get("marketplace_listing_title") or ""
+        price = float((x.get("listing_price") or {}).get("amount") or 0)
+        lid = str(x.get("id") or "")
+        if not lid or lid in seen or x.get("is_sold") or price < PLACEHOLDER_PRICE or re.search(exclude, title, re.I):
+            continue
+        seen.add(lid)
+        pool.append((x.get("_query"), lid, title, price))
+    typical = {q: statistics.median(p for q2, _, _, p in pool if q2 == q) for q in {row[0] for row in pool}}
+    pool.sort(key=lambda r: (not re.search(FAULT_WORDS, r[2], re.I), r[3] / typical[r[0]]))
+    return [lid for _, lid, _, _ in pool[:limit]]
+
+
+def fetch_full_ads(ids, tok):
+    """Full ad text for these listing ids. A failure here never loses the search that was already paid for."""
+    urls = [{"url": f"https://www.facebook.com/marketplace/item/{i}/"} for i in ids]
+    cap = math.ceil(len(ids) * FB_FULL_AD * 100) / 100
+    try:
+        run = start(FB_ACTOR, {"startUrls": urls, "resultsLimit": len(ids), "includeListingDetails": True}, cap, tok)
+        items, cost = wait(run, tok, "Facebook full ads")
+    except (requests.RequestException, KeyError, ValueError) as e:
+        # Never print the exception text: it contains the request URL, which contains the token.
+        print(f"  Couldn't read the full ads ({type(e).__name__}). Carrying on with titles only; check the spend in Apify.")
+        return [], 0.0
+    wanted, ads = set(ids), []
+    for x in items:
+        m = re.search(r"/item/(\d+)", x.get("itemUrl") or "")
+        lid = m.group(1) if m else str(x.get("id") or "")
+        if lid in wanted and x.get("listingTitle") and (x.get("description") or {}).get("text"):
+            ads.append({**x, "id": lid})
+    print(f"  Read the full text of {len(ads)} of {len(ids)} ads.")
+    return ads, cost
+
+
 def main():
     cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
     tok = token()
     fb, gt = cfg["facebook"], cfg["gumtree"]
     fb_n = fb["results_per_query"] * len(fb["queries"])
     gt_n = gt["max_items"] if gt.get("enabled") else 0
-    worst = fb_n * FB_PER_ITEM + gt_n * GT_PER_ITEM
-    print(f"Worst case: {fb_n} Facebook + {gt_n} Gumtree listings = about US${worst:.2f} (your budget: US${cfg['budget_usd']:.2f})")
+    full_n = min(max(0, int(fb.get("full_ads", FULL_ADS_DEFAULT))), fb_n)
+    worst = fb_n * FB_PER_ITEM + full_n * FB_FULL_AD + gt_n * GT_PER_ITEM
+    print(f"Worst case: {fb_n} Facebook (+ full ad text for {full_n}) + {gt_n} Gumtree listings = about US${worst:.2f} (your budget: US${cfg['budget_usd']:.2f})")
     if worst > cfg["budget_usd"]:
-        sys.exit("Over budget. Lower results_per_query / max_items in config.json, or raise budget_usd.")
+        sys.exit("Over budget. Lower results_per_query / full_ads / max_items in config.json, or raise budget_usd.")
     if "--yes" not in sys.argv and input("Go ahead? (y/n) ").strip().lower() != "y":
         sys.exit("Stopped, nothing spent.")
 
@@ -80,9 +134,16 @@ def main():
         run = start(FB_ACTOR, {"startUrls": [{"url": url}], "resultsLimit": fb["results_per_query"], "includeListingDetails": False},
                     fb["results_per_query"] * FB_PER_ITEM * 1.2 + 0.05, tok)
         items, cost = wait(run, tok, f"Facebook '{q}'")
-        fb_items += items
+        fb_items += [{**x, "_query": q} for x in items]
         total += cost
     (HERE / "raw" / "fb.json").write_text(json.dumps(fb_items, ensure_ascii=False), encoding="utf-8")
+
+    ids = pick_for_full_ad(fb_items, cfg, full_n)
+    if ids:
+        ads, cost = fetch_full_ads(ids, tok)
+        total += cost
+        # Added alongside the search rows: build_data.py prefers the copy that has a description.
+        (HERE / "raw" / "fb.json").write_text(json.dumps(fb_items + ads, ensure_ascii=False), encoding="utf-8")
 
     gt_items = []
     if gt.get("enabled"):
