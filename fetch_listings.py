@@ -1,6 +1,6 @@
 """Step 1 of 2: pull every listing for your hunt from Facebook Marketplace and Gumtree, via Apify.
 
-Reads config.json. Needs your Apify token in a file called .env (APIFY_TOKEN=...).
+Reads config.json + config.local.json. Needs your Apify token in a file called .env (APIFY_TOKEN=...).
 No Facebook login is used, ever: Apify's official Marketplace scraper reads public listings.
 
 Spend safety (please don't remove these):
@@ -20,6 +20,8 @@ import urllib.parse
 from pathlib import Path
 
 import requests
+
+from settings import load_config
 
 HERE = Path(__file__).resolve().parent
 API = "https://api.apify.com/v2"
@@ -59,7 +61,7 @@ def wait(run, tok, label):
 
 
 def main():
-    cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
+    cfg = load_config()
     tok = token()
     fb, gt = cfg["facebook"], cfg["gumtree"]
     fb_n = fb["results_per_query"] * len(fb["queries"])

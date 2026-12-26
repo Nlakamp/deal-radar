@@ -96,13 +96,16 @@ dashboard. **[Get the free step-by-step guide](https://deal.myceliumai.com.au)**
 ```bash
 pip install -r requirements.txt
 cp .env.example .env          # then paste your Apify token into .env
+cp config.local.example.json config.local.json   # your area, kept private by git
 # edit config.json, or ask Claude: "set this up for a 2016-2021 Ranger under $35k, I live in Geelong"
 python fetch_listings.py      # prints the worst-case cost and asks before spending
 python build_data.py          # fair prices, extras, red flags, picks -> data.js
 # open index.html
 ```
 
-Your search lives in **`config.json`**:
+What you're buying lives in **`config.json`** (currently set to motorcycles and dirt bikes to flip). Where you live goes in
+**`config.local.json`**, which git ignores and which wins over `config.json`. The original car search looked like this,
+with both parts together:
 
 ```jsonc
 {
@@ -143,7 +146,9 @@ Your search lives in **`config.json`**:
 
 | File | What it does |
 |---|---|
-| `config.json` | Your hunt: models, years, budget, suburb, radius, search words, spend limit |
+| `config.json` | Your hunt: models, years, budget, search words, spend limit |
+| `config.local.json` | Your area: home, country, radius, Facebook city. Private, never uploaded |
+| `settings.py` | Reads the two settings files together |
 | `fetch_listings.py` | Pulls listings via Apify, with a cost check and a hard spend cap |
 | `build_data.py` | Fair prices, distance, accessories, red flags, scores, picks → `data.js` + `thumbs/` |
 | `index.html` | The dashboard. Double-click to open |
