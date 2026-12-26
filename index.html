@@ -70,6 +70,7 @@ a{color:inherit;text-decoration:none}
 .dist{position:absolute;right:6px;top:6px;font-size:10.5px;font-weight:700;padding:3px 7px;border-radius:99px;background:rgba(6,8,11,.78);backdrop-filter:blur(4px)}
 .score{position:absolute;right:6px;bottom:6px;font:700 11.5px "Space Grotesk";padding:3px 7px;border-radius:8px;background:rgba(6,8,11,.82)}
 .flag{position:absolute;left:6px;bottom:6px;font-size:10px;font-weight:700;padding:3px 7px;border-radius:99px;background:rgba(255,93,108,.92);color:#fff}
+.flag.fix{background:rgba(255,181,71,.95);color:#1a1204}
 .body{padding:8px 9px 10px}
 .price{font-size:17px;font-weight:700;line-height:1.1}
 .meta{color:var(--ink2);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
@@ -113,7 +114,7 @@ a{color:inherit;text-decoration:none}
   </div>
   <div class="legend">
     <span style="display:inline-flex;align-items:center;gap:6px"><span class="spec"></span>price vs market rate (white tick = market)</span>
-    <span id="kmfrom">📍 km from home</span><span>🔧 extras = est. value of accessories</span><span class="pk">✦ Claude pick</span><span style="color:var(--bad)">⚠ red flag in the ad</span>
+    <span id="kmfrom">📍 km from home</span><span>🔧 extras = est. value of accessories</span><span class="pk">✦ Claude pick</span><span style="color:var(--bad)">⚠ red flag in the ad</span><span style="color:var(--warn)">🛠 needs fixing</span>
   </div>
 </div>
 <main class="grid" id="grid"></main>
@@ -139,27 +140,28 @@ $('#fModel').insertAdjacentHTML('beforeend',META.models.map(m=>`<button data-v="
 if(!CARS.length){$('#empty').style.display='block';}
 
 function card(c,i){
-  const pos=Math.max(3,Math.min(97,50+(c.price-c.fair)/(c.fair*0.25)*50));  // +-25% of market across the bar
+  const priced=c.fair!=null, faults=c.faults||[];
+  const pos=!priced?50:Math.max(3,Math.min(97,50+(c.price-c.fair)/(c.fair*0.25)*50));  // +-25% of market across the bar
   const col=c.delta>=500?'var(--good)':c.delta<=-500?'var(--bad)':'var(--ink2)';
-  const dl=c.delta>=500?`${k1(c.delta)} under`:c.delta<=-500?`${k1(c.delta)} over`:'at market';
-  const flag=c.flags.length?`<span class="flag">⚠ ${c.flags[0]}</span>`:'';
+  const dl=!priced?'no market price':c.delta>=500?`${k1(c.delta)} under`:c.delta<=-500?`${k1(c.delta)} over`:'at market';
+  const flag=c.flags.length?`<span class="flag">⚠ ${c.flags[0]}</span>`:faults.length?`<span class="flag fix">🛠 ${faults[0]}</span>`:'';
   const ex=c.extrasValue>0?`<span class="ex">🔧 +${k1(c.extrasValue)} extras</span>`:'';
   const why=c.pick?`<div class="why">✦ ${c.why}</div>`:'';
-  const more=`<div class="more">${c.extras.length?`<p>🔧 ${c.extras.join(' · ')}</p>`:''}${c.good.length?`<p>✓ ${c.good.join(' · ')}</p>`:''}${c.flags.length?`<p style="color:var(--bad)">⚠ ${c.flags.join(' · ')}</p>`:''}<p class="mk">${c.suburb} · ${c.seller}</p><a class="go" href="${c.url}" target="_blank" rel="noopener">Open listing ↗</a></div>`;
+  const more=`<div class="more">${faults.length?`<p style="color:var(--warn)">🛠 ${faults.join(' · ')}</p>`:''}${c.extras.length?`<p>🔧 ${c.extras.join(' · ')}</p>`:''}${c.good.length?`<p>✓ ${c.good.join(' · ')}</p>`:''}${c.flags.length?`<p style="color:var(--bad)">⚠ ${c.flags.join(' · ')}</p>`:''}<p class="mk">${c.suburb} · ${c.seller}</p><a class="go" href="${c.url}" target="_blank" rel="noopener">Open listing ↗</a></div>`;
   return `<div class="car ${c.pick?'pick':''} ${c.risk==='hi'?'risk-hi':''}" style="animation-delay:${Math.min(i*12,900)}ms" data-id="${c.id}">
     ${c.pick?'<span class="ribbon">✦ CLAUDE PICK</span>':''}
     <div class="ph"><img loading="lazy" src="thumbs/${c.id}.jpg" alt=""><span class="src ${c.src}">${ICON[c.src]}</span><span class="dist">📍 ${c.dist} km</span>${flag}<span class="score" style="color:${c.score>=8?'var(--good)':c.score>=6.5?'var(--warn)':'var(--bad)'}">${c.score.toFixed(1)}</span></div>
     <div class="body">
       <div class="price">${money(c.price)}</div>
-      <div class="meta"><b>${c.year} ${c.model}</b> · ${Math.round(c.km/1000)}k km · ${c.gb==='?'?'':c.gb}</div>
-      <div class="specw"><div class="spec2"></div><span class="fairtick"></span><span class="dot" style="left:${pos}%"></span></div>
-      <div class="row"><span class="delta" style="color:${col}">${dl}</span><span class="mk">market ${k1(c.fair)}</span></div>
+      <div class="meta"><b>${c.year} ${c.model}</b> · ${c.reading||'no km or hours given'}${c.gb==='?'?'':' · '+c.gb}</div>
+      <div class="specw"><div class="spec2"></div><span class="fairtick"></span>${priced?`<span class="dot" style="left:${pos}%"></span>`:''}</div>
+      <div class="row"><span class="delta" style="color:${col}">${dl}</span><span class="mk">${!priced?'too few to compare':(faults.length?'working ':'market ')+k1(c.fair)}</span></div>
       ${ex}${why}${more}
     </div></div>`;
 }
 function render(){
   let a=CARS.filter(c=>(st.src==='all'||c.src===st.src)&&(st.model==='all'||c.model===st.model)&&(!st.picks||c.pick));
-  const s={score:(x,y)=>y.score-x.score,deal:(x,y)=>y.delta-x.delta,dist:(x,y)=>x.dist-y.dist,price:(x,y)=>x.price-y.price,km:(x,y)=>x.km-y.km}[st.sort];
+  const s={score:(x,y)=>y.score-x.score,deal:(x,y)=>(y.delta??-1e9)-(x.delta??-1e9),dist:(x,y)=>x.dist-y.dist,price:(x,y)=>x.price-y.price,km:(x,y)=>(x.km??1e9)-(y.km??1e9)}[st.sort];
   a.sort(s);
   $('#grid').innerHTML=a.map(card).join('');
   $('#count').innerHTML=`<b>${a.length}</b> cars · <b>${a.filter(c=>c.pick).length}</b> picks`;

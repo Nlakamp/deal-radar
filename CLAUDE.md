@@ -43,6 +43,8 @@ Then edit `config.json`:
 Open `index.html` for them (or tell them to double-click it). Then walk them through the dashboard:
 - Each card: price, the green-to-red bar (where the price sits against the market, white tick = market price),
   km from home, accessories value, red flags.
+- Broken, cheap and no-km listings are kept on purpose (they may be worth fixing or parting out). The amber tag says what's
+  wrong. A red flag means be careful: possibly stolen, money owing, no title, scam wording. Those are never picks.
 - The orange cards are the picks. Click any card to open it and see the accessories, the good signs and the red flags.
 
 Offer to:
@@ -56,7 +58,7 @@ Offer to:
 It works for anything second-hand. Help them adapt it:
 - `models` becomes the items (e.g. "sony a7 iii", "trek fuel ex", "quintrex 420").
 - In `build_data.py`, swap the `EXTRAS` list (car accessories) for that item's add-ons (lenses, upgraded forks, outboard
-  motor) and adjust the `FLAGS` list. Replace "km" with the item's wear measure (shutter count, hours, nothing) or drop it.
+  motor) and adjust the `FAULTS` (fixable) and `FLAGS` (risky) lists. Replace "km" with the item's wear measure (shutter count, hours, nothing) or drop it.
 - Check the Gumtree `category_id` matches (18320 is cars). Or switch Gumtree off.
 
 ## Style
