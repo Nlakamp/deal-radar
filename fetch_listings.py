@@ -73,15 +73,24 @@ FAULT_WORDS = (r"not running|non[- ]?runn|won'?t (start|run|idle)|doesn'?t (star
 PLACEHOLDER_PRICE = 50                            # "$1" ads: the real price is hidden, so cheapness means nothing
 
 
+def will_be_dropped(title, price, cfg):
+    """True if build_data.py would throw this listing out on its title and price alone, so its full ad is wasted money."""
+    if re.search(cfg.get("exclude") or r"$^", title, re.I):
+        return True
+    group = next((m for m in cfg.get("models", []) if re.search(m["match"], title.lower())), {})
+    if cfg.get("exclude_brands") and not group.get("any_brand") and re.search(cfg["exclude_brands"], title, re.I):
+        return True
+    return price > group.get("price_max", cfg["price_max"] * 1.2)
+
+
 def pick_for_full_ad(items, cfg, limit):
     """The listings most worth paying to read: a fault hinted at in the title first, then the cheapest for its search."""
     pool, seen = [], set()
-    exclude = cfg.get("exclude") or r"$^"
     for x in items:
         title = x.get("marketplace_listing_title") or ""
         price = float((x.get("listing_price") or {}).get("amount") or 0)
         lid = str(x.get("id") or "")
-        if not lid or lid in seen or x.get("is_sold") or price < PLACEHOLDER_PRICE or re.search(exclude, title, re.I):
+        if not lid or lid in seen or x.get("is_sold") or price < PLACEHOLDER_PRICE or will_be_dropped(title, price, cfg):
             continue
         seen.add(lid)
         pool.append((x.get("_query"), lid, title, price))
