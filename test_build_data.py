@@ -56,6 +56,11 @@ def test_cheap_and_no_reading_bikes_stay():
     assert rows["cheap"]["fair"] is None and not rows["cheap"]["pick"]       # only one YZ: shown, just not priced
 
 
+def test_bike_with_no_year_stays_unpriced():
+    r = build(ad("x", "Honda CRF250R", "Not running", 300))["x"]
+    assert r["year"] is None and r["fair"] is None and "Not running" in labels(r, "faults") and not r["pick"]
+
+
 def test_unwanted_brand_still_dropped():
     assert "x" not in build(ad("x", "2014 Tao Tao CRF copy", "not running", 200))
 

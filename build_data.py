@@ -258,19 +258,19 @@ def build_rows(fb, gt):
         x.setdefault("unit", CFG.get("distance_unit", "km"))
         txt = f"{x['title']}\n{x['desc']}"
         x["model"], x["year"] = model_of(txt), year_of(x["title"]) or year_of(x["desc"])
-        if not x["model"] or not x["year"] or not x["price"] or not x["lat"] or not x["img"]:
+        if not x["model"] or not x["price"] or not x["lat"] or not x["img"]:
             continue
         if re.search(EXCLUDE, txt, re.I):
             continue
         mc = next(m for m in CFG["models"] if m["name"] == x["model"])
-        if not (mc.get("min_year", 1900) <= x["year"] <= mc.get("max_year", 2100)):
+        if x["year"] and not (mc.get("min_year", 1900) <= x["year"] <= mc.get("max_year", 2100)):
             continue
         if CFG.get("require_any") and not re.search(CFG["require_any"], txt, re.I):
             continue
         if not (CFG["price_min"] * 0.5 <= x["price"] <= CFG["price_max"] * 1.2):
             continue
         km, x["hours"], x["since"], unit = usage_from(txt)
-        age = date.today().year - x["year"]
+        age = date.today().year - x["year"] if x["year"] else 0      # no year in the ad: kept, shown as "Year unknown"
         if x["km"] and x["km"] < 100 and age >= 3:      # "1 km" on an old bike: a filled-in blank, not a reading
             x["km"] = None
         if not x["km"]:
@@ -294,7 +294,7 @@ def build_rows(fb, gt):
         mine = [r for r in rows if r["model"] == m]
         for r in mine:
             r["fair"] = None
-        clean = [r for r in mine if not any(s >= 3 for _, s in r["faults"] + r["flags"])]
+        clean = [r for r in mine if r["year"] and not any(s >= 3 for _, s in r["faults"] + r["flags"])]
         if len(clean) < 6:
             if mine:
                 print(f"{m}: only {len(clean)} clean listings, too few for a market price. All {len(mine)} are still shown.")
@@ -305,7 +305,7 @@ def build_rows(fb, gt):
         if len(with_km) >= 6:
             by_km, slope = fit(with_km, "year", "km")
         floor = min(r["price"] for r in clean) * 0.5
-        for r in mine:
+        for r in (r for r in mine if r["year"]):      # no year, no market price
             v = by_km(r) if by_km and r["km"] else by_year(r)
             r["fair"] = int(round(v / 100) * 100) if v >= max(floor, 50) else None
         print(f"{m}: fair price fitted on {len(clean)} listings. Each year newer adds about ${slope[0]:,.0f}"
