@@ -120,6 +120,28 @@ Your search lives in **`config.json`**:
 }
 ```
 
+## 🔧 Fix it or part it out? (motorcycles)
+
+For each bike the dashboard estimates what you'd make **fixed and resold** and **parted out**, then sorts by the better one.
+Open a card to see every number behind it. Bikes of a type it doesn't know, or with a "$1" price, get no estimate.
+
+- **`profit_costs.json`** holds every repair cost, part value and fee, in US dollars. Each one names its source or is
+  marked `"guess": true`. Part and resale values are mostly guesses, so treat the profit as a way to sort, not a promise.
+- **`my_numbers.json`** is for your own figures. They win over the built-in ones, and git ignores the file. For example:
+
+```json
+{
+  "settings": { "target_profit": { "value": 500 }, "your_time_per_hour": { "value": 20 } },
+  "faults":   { "clutch": { "parts": { "usd": 120 } } },
+  "bikes":    { "mx250f": { "parts": { "engine": { "usd": 1600 } } } },
+  "my_sales": [ { "type": "mx250f", "year": 2009, "price": 2100 } ]
+}
+```
+
+A sale of yours is used for the same type of bike within 3 years. The type names are the headings under `bikes`.
+
+Try it free on made-up bikes: `python profit.py samples/bikes.json`
+
 ## 💸 What it costs
 
 | | Cost |
@@ -146,6 +168,8 @@ Your search lives in **`config.json`**:
 | `config.json` | Your hunt: models, years, budget, suburb, radius, search words, spend limit |
 | `fetch_listings.py` | Pulls listings via Apify, with a cost check and a hard spend cap |
 | `build_data.py` | Fair prices, distance, accessories, red flags, scores, picks → `data.js` + `thumbs/` |
+| `profit.py` | Estimates profit per bike: fix and resell vs part out |
+| `profit_costs.json` | The repair costs, part values and fees it uses, with sources |
 | `index.html` | The dashboard. Double-click to open |
 | `CLAUDE.md` | Instructions that tell Claude how to set up and run all of this for you, safely |
 

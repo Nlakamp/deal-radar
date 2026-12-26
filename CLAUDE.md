@@ -53,6 +53,14 @@ Offer to:
 - Draft a polite message to a seller asking the 3 questions that matter for that listing.
 - Re-run the whole thing next week to catch new listings.
 
+## Fix or part out (motorcycles)
+
+`profit.py` estimates profit two ways for each bike and sorts by the better one. Figures live in `profit_costs.json`.
+- When they tell you a real repair cost or what a bike sold for, put it in `my_numbers.json` (not on GitHub), never in
+  `profit_costs.json`. README shows the layout.
+- When you change a figure in `profit_costs.json`, add its source, or keep `"guess": true`.
+- Say plainly that the profit is an estimate built partly on guesses.
+
 ## Something other than a car?
 
 It works for anything second-hand. Help them adapt it:
