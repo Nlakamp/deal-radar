@@ -153,7 +153,7 @@ function card(c,i){
     <div class="ph"><img loading="lazy" src="thumbs/${c.id}.jpg" alt=""><span class="src ${c.src}">${ICON[c.src]}</span><span class="dist">📍 ${c.dist} km</span>${flag}<span class="score" style="color:${c.score>=8?'var(--good)':c.score>=6.5?'var(--warn)':'var(--bad)'}">${c.score.toFixed(1)}</span></div>
     <div class="body">
       <div class="price">${money(c.price)}</div>
-      <div class="meta"><b>${c.year} ${c.model}</b> · ${c.reading||'no km or hours given'}${c.gb==='?'?'':' · '+c.gb}</div>
+      <div class="meta"><b>${c.year} ${c.model}</b></div><div class="meta">${c.reading||'no mileage or hours given'}${c.gb==='?'?'':' · '+c.gb}</div>
       <div class="specw"><div class="spec2"></div><span class="fairtick"></span>${priced?`<span class="dot" style="left:${pos}%"></span>`:''}</div>
       <div class="row"><span class="delta" style="color:${col}">${dl}</span><span class="mk">${!priced?'too few to compare':(faults.length?'working ':'market ')+k1(c.fair)}</span></div>
       ${ex}${why}${more}
