@@ -175,6 +175,10 @@ def main():
         if re.search(EXCLUDE, txt, re.I):
             continue
         mc = next(m for m in CFG["models"] if m["name"] == x["model"])
+        if CFG.get("exclude_brands") and not mc.get("any_brand") and re.search(CFG["exclude_brands"], txt, re.I):
+            continue
+        if x["price"] > mc.get("price_max", CFG["price_max"] * 1.2):      # a group can have its own, lower limit
+            continue
         if not (mc.get("min_year", 1900) <= x["year"] <= mc.get("max_year", 2100)):
             continue
         if CFG.get("require_any") and not re.search(CFG["require_any"], txt, re.I):

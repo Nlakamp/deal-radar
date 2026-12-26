@@ -1,6 +1,6 @@
 {
   "_about": "What Deal Radar searches for. This file is public: your area goes in config.local.json (see config.local.example.json).",
-  "_guesses": "GUESSES, not yet confirmed: price_min, price_max, radius_km, the years, facebook.queries. Confirmed: Japanese and other good brands, no Chinese brands. A bike is only kept if it matches a group in models; the first match wins. Prices are in the local currency.",
+  "_guesses": "GUESSES, not yet confirmed: price_min, price_max, the $800 moped limit, radius_km, the years, facebook.queries. Confirmed: Japanese and other good brands, no Chinese brands except cheap mopeds (any_brand skips exclude_brands). A bike is only kept if it matches a group in models; the first match wins. Prices are in the local currency.",
   "title": "Bike Flip Radar",
   "home": {
     "name": "home",
@@ -12,6 +12,14 @@
   "price_min": 100,
   "price_max": 3000,
   "models": [
+    {
+      "name": "Mopeds",
+      "match": "\\bmopeds?\\b|\\bscooters?\\b|\\bruckus\\b|\\bzuma\\b|\\bvespa\\b",
+      "min_year": 1970,
+      "max_year": 2027,
+      "any_brand": true,
+      "price_max": 800
+    },
     {
       "name": "Honda CR/CRF/XR",
       "match": "\\bcrf?[ -]?\\d{2,3}(?!\\d)|\\bxr[ -]?\\d{2,3}(?!\\d)",
@@ -85,7 +93,8 @@
       "max_year": 2027
     }
   ],
-  "exclude": "^\\s*(?:wanted|wtb|iso|looking for)\\b|wanted to buy|we buy (?:bikes|motorcycles)|cash for (?:bikes|motorcycles)|(?<!not )(?<!not a )\\bchinese (?:bike|dirt|pit|motor|engine|brand|made)|honda clone|^[^\\n]*\\b(?:(?<!not )(?<!no )chinese|clone|knock-?off|tao ?tao|tao motor|coolster|apollo|ssr|lifan|zongshen|loncin|kayo|x-?pro|ice ?bear|roketa|rps|massimo|cf ?moto|qlink|sunl|vitacci|bashan|syx ?moto|baja (?:motorsports|warrior|doodle)|trailmaster|benelli|pocket bike|e-?bike|push ?bike|bicycle|power wheels|atv|utv|quad|four ?wheeler|4 ?wheeler|side by side|golf cart|generator|mower|outboard|jet ?ski|waverunner|snowmobile|civic|accord|cr-v|odyssey|pilot|pickup|truck|sedan|suv)\\b",
+  "exclude": "^\\s*(?:wanted|wtb|iso|looking for)\\b|wanted to buy|we buy (?:bikes|motorcycles)|cash for (?:bikes|motorcycles)|\\b(?:kick|knee|mobility|electric|push|razor) scooter|^[^\\n]*\\b(?:pocket bike|e-?bike|push ?bike|bicycle|power wheels|atv|utv|quad|four ?wheeler|4 ?wheeler|side by side|golf cart|generator|mower|outboard|jet ?ski|waverunner|snowmobile|civic|accord|cr-v|odyssey|pilot|pickup|truck|sedan|suv)\\b",
+  "exclude_brands": "(?<!not )(?<!not a )\\bchinese (?:bike|dirt|pit|motor|engine|brand|made)|honda clone|^[^\\n]*\\b(?:(?<!not )(?<!no )chinese|clone|knock-?off|tao ?tao|tao motor|coolster|apollo|ssr|lifan|zongshen|loncin|kayo|x-?pro|ice ?bear|roketa|rps|massimo|cf ?moto|qlink|sunl|vitacci|bashan|syx ?moto|baja (?:motorsports|warrior|doodle)|trailmaster|benelli)\\b",
   "require_any": "",
   "facebook": {
     "city_slug": "",
@@ -93,7 +102,8 @@
       "dirt bike",
       "dirt bike not running",
       "motorcycle not running",
-      "motorcycle project"
+      "motorcycle project",
+      "moped"
     ],
     "results_per_query": 80
   },
