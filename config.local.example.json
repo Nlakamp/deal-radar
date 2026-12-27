@@ -1,0 +1,14 @@
+{
+  "_about": "Copy this file to config.local.json and fill it in. config.local.json is git-ignored, so your area never reaches GitHub. Anything set here wins over config.json.",
+  "home": {
+    "name": "Example City",
+    "lat": 0.0,
+    "lng": 0.0
+  },
+  "country": "Example Country",
+  "radius_km": 160,
+  "facebook": {
+    "city_slug": "example-city"
+  },
+  "distance_unit": "mi or km"
+}

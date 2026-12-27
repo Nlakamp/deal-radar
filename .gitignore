@@ -4,3 +4,5 @@ thumbs/
 data.js
 geo_cache.json
 __pycache__/
+my_numbers.json
+config.local.json

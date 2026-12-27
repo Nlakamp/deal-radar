@@ -1,0 +1,608 @@
+{
+  "_about": [
+    "US dollars. Every figure the profit estimate uses is in this file. Change any number and re-run build_data.py.",
+    "'source' points at the list at the bottom. 'guess': true means Claude's estimate with nothing solid behind it.",
+    "Part prices are ASKING prices for a sound part off a bike from about 2010, before the sold-price cut below. Where a source is named, the figure is rounded down from it, because those sellers are dealers.",
+    "Your own numbers go in my_numbers.json (kept off GitHub). It uses the same layout, and anything in it wins. See README."
+  ],
+  "currency": "USD",
+  "researched": "2026-12-26",
+  "settings": {
+    "resale_sold_vs_asking": {"value": 0.9, "guess": true, "note": "A fixed bike sells for about 90% of what similar ones ask"},
+    "parts_sold_vs_asking": {"value": 0.75, "guess": true, "note": "Used parts sell for about 75% of dealer asking prices"},
+    "parts_share_that_sells": {"value": 0.9, "guess": true, "note": "Some parts never sell"},
+    "parts_shipping_you_pay": {"value": 0.5, "guess": true, "note": "Share of shipping you pay; about half the engine ads checked charged the buyer"},
+    "parts_fee_rate": {"value": 0.136, "source": "ebay_fees"},
+    "ebay_buyer_sales_tax": {"value": 0.07, "guess": true, "note": "eBay takes its fee on the total the buyer pays, sales tax and shipping included"},
+    "parts_fee_per_order": {"value": 0.4, "source": "ebay_fees"},
+    "resale_fee_rate": {"value": 0, "source": "fb_fees", "note": "Whole bikes sold locally for cash"},
+    "prep_cost": {"value": 75, "guess": true, "note": "Oil, plug, cleaning and small bits on every bike you resell"},
+    "year_if_not_stated": {"value": 2005, "guess": true, "note": "Used when the ad gives no year"},
+    "unknown_condition_allowance": {"value": 150, "guess": true, "note": "Set aside for repairs when the ad doesn't say whether it runs"},
+    "part_out_supplies": {"value": 40, "guess": true, "note": "Boxes, tape, cleaner"},
+    "part_out_hours": {"value": 18, "guess": true, "note": "Strip, clean, photograph, list and pack"},
+    "travel_per_mile": {"value": 0.725, "source": "irs_mileage", "note": "Round trip to collect the bike"},
+    "do_repairs_yourself": {"value": true, "guess": true, "note": "true = parts only. false = add shop labor"},
+    "shop_rate_per_hour": {"value": 120, "source": "engine_rebuild"},
+    "your_time_per_hour": {"value": 0, "guess": true, "note": "0 = your time is free. Set a rate to charge it to both routes"},
+    "target_profit": {"value": 400, "source": "flippers", "note": "Used for the 'pay up to' price and for picks"}
+  },
+  "part_value_by_age": [
+    {"year": 2000, "factor": 0.7, "guess": true},
+    {"year": 2010, "factor": 1, "guess": true},
+    {"year": 2022, "factor": 1.5, "guess": true}
+  ],
+  "part_labels": {
+    "engine": "Engine",
+    "frame": "Frame",
+    "suspension": "Forks and shock",
+    "wheels": "Wheels",
+    "electrics": "Carb and electrics",
+    "bodywork": "Tank, seat, plastics",
+    "rest": "Brakes, exhaust, controls"
+  },
+  "runs": "\\bruns? (?:and (?:rides|drives)|great|good|strong|well|perfect|excellent|like|awesome)|\\bstarts? (?:right|first|easy|every|up)|\\brides? (?:great|good|well)|\\bfires? right up|\\b(?:1st|first|one) kick",
+  "fault_labels": {
+    "Parts only": "unknown",
+    "Project": "unknown",
+    "Engine trouble": "engine",
+    "Not running": "not_running",
+    "Crash damage": "crash",
+    "Missing parts": "missing",
+    "Carb / fuel": "carb",
+    "Electrical": "electrical",
+    "Gearbox / clutch": "clutch",
+    "No title": "no_title",
+    "Written off / salvage": "salvage"
+  },
+  "faults": {
+    "no_engine": {
+      "label": "No engine: buy a used one",
+      "match": "\\bno (?:engine|motor)\\b|\\broller\\b|\\bmissing (?:the )?(?:engine|motor)\\b|without (?:an? )?(?:engine|motor)",
+      "hours": 10,
+      "cost_from": "used_engine",
+      "engine_worth": 0,
+      "covers": ["engine", "top_end", "not_running", "carb"]
+    },
+    "engine": {
+      "label": "Full engine rebuild",
+      "match": "\\bblown\\b|\\bblew (?:up|the)|\\bseized\\b|\\blocked up\\b|\\brod knock|\\bknock(?:s|ing)\\b|\\bthrew a rod|\\bbottom end (?:is )?(?:bad|gone|out|noise)|\\bneeds?\\b(?! (?:nothing|no\\b))[^.\\n]{0,40}?\\b(?:engine|motor|bottom end|crank|full rebuild|rebuil[dt])\\b|\\bbad (?:engine|motor|crank)\\b|engine trouble",
+      "hours": 14,
+      "cost_from": "full_rebuild_parts",
+      "engine_worth": 0.3,
+      "covers": ["top_end", "not_running", "carb"]
+    },
+    "top_end": {
+      "label": "Top end (piston, rings, gaskets)",
+      "match": "\\blow compression\\b|\\bno compression\\b|\\bneeds?\\b(?! (?:nothing|no\\b))[^.\\n]{0,40}?\\b(?:top end|piston|rings)\\b|\\bsmok(?:es|ing)\\b",
+      "hours": 6,
+      "cost_from": "top_end_parts",
+      "engine_worth": 0.6,
+      "covers": ["not_running", "carb"]
+    },
+    "not_running": {
+      "label": "Won't run, cause unknown",
+      "match": "\\bnot running\\b|\\bnon[- ]?runn\\w*|\\bwon'?t (?:start|run|idle)|\\b(?:doesn'?t|does not|didn'?t|will not|dont|don't) (?:start|run)\\b|\\bno spark\\b|\\bnot start\\w*|\\bran when parked|\\b(?:mechanics?|repair) special",
+      "hours": 5,
+      "cost_from": "mix",
+      "mix": {"carb": 0.5, "top_end": 0.35, "engine": 0.15},
+      "engine_worth": 0.6,
+      "covers": ["carb"]
+    },
+    "unknown": {
+      "label": "Broken, ad doesn't say how",
+      "match": "\\bparts (?:only|bike)\\b|\\bfor parts\\b|\\bproject\\b",
+      "hours": 5,
+      "cost_from": "mix",
+      "mix": {"carb": 0.5, "top_end": 0.35, "engine": 0.15},
+      "engine_worth": 0.6,
+      "only_if_alone": true
+    },
+    "carb": {
+      "label": "Carb clean and rebuild",
+      "match": "\\bcarb\\w* (?:is )?(?:needs?|clean|dirty|gummed|issue|work|leak)|\\bneeds?\\b(?! (?:nothing|no\\b))[^.\\n]{0,40}?\\bcarb|\\bbogs?\\b|\\bbogging\\b|\\bstale gas\\b|\\bold gas\\b",
+      "parts": {"usd": 60, "source": "carb"},
+      "hours": 2.5
+    },
+    "electrical": {
+      "label": "Stator or electrical fault",
+      "match": "\\bbad stator|\\bstator (?:is )?(?:bad|out|gone)|\\belectrical (?:issue|problem|gremlin)|\\bnot charging|\\bwiring (?:issue|problem|mess)|\\bneeds?\\b(?! (?:nothing|no\\b))[^.\\n]{0,40}?\\b(?:stator|cdi|ecu|wiring|coil)\\b",
+      "parts": {"usd": 225, "source": "stator"},
+      "hours": 4
+    },
+    "clutch": {
+      "label": "Clutch",
+      "match": "\\bclutch (?:is )?(?:slip\\w*|bad|gone|shot|out)|\\bslipping clutch|\\bneeds?\\b(?! (?:nothing|no\\b))[^.\\n]{0,40}?\\bclutch\\b",
+      "parts": {"usd": 150, "guess": true},
+      "hours": 2.5
+    },
+    "gearbox": {
+      "label": "Gearbox (cases must be split)",
+      "match": "\\bpops? out of|\\bjumps? out of|\\bstuck in gear|\\bwon'?t shift|\\bbad (?:trans\\w*|gearbox)|\\bneeds?\\b(?! (?:nothing|no\\b))[^.\\n]{0,40}?\\b(?:transmission|gearbox)\\b",
+      "parts": {"usd": 400, "guess": true},
+      "hours": 14,
+      "engine_worth": 0.5
+    },
+    "crash": {
+      "label": "Crash damage",
+      "match": "\\bcrash(?:ed)?\\b(?![- ]?(?:bar|guard|cage|protect|pad))|\\bbent (?:bar|handle|subframe)|\\blaid (?:it )?(?:down|over)|\\bwent down\\b|\\b(?:was|been|got) dropped|\\b(?:side|left|right)[- ](?:side )?damage",
+      "hours": 6,
+      "cost_from": "crash_parts",
+      "part_worth": {"frame": 0.9, "suspension": 0.8, "wheels": 0.85, "electrics": 1, "bodywork": 0.5, "rest": 0.75},
+      "note": "part_worth = share of each part's value left after a crash (guesses)"
+    },
+    "heavy_crash": {
+      "label": "Heavy crash damage",
+      "match": "\\bwreck(?:ed)?\\b|\\btotal(?:l?ed)\\b|\\bbent (?:fork|wheel|rim)|\\b(?:was|been|got) hit\\b|\\bhit (?:a|by a) (?:deer|car|truck|curb|tree)|\\b(?:front|rear)[- ](?:end )?damage",
+      "hours": 12,
+      "cost_from": "crash_parts",
+      "cost_times": 2,
+      "part_worth": {"frame": 0.6, "suspension": 0.45, "wheels": 0.6, "electrics": 0.95, "bodywork": 0.3, "rest": 0.6},
+      "covers": ["crash"],
+      "note": "Costs twice a light crash (guess)"
+    },
+    "frame": {
+      "label": "Bent or cracked frame: buy a used one",
+      "match": "\\b(?:bent|cracked|broken|tweaked) frame|\\bframe (?:is )?(?:bent|cracked|broken|tweaked)",
+      "hours": 14,
+      "cost_from": "used_frame",
+      "part_worth": {"frame": 0},
+      "resale_worth": 0.85
+    },
+    "missing": {
+      "label": "Missing parts",
+      "match": "\\bmissing (?!title|the title|engine|the engine|motor|the motor|out)|\\bincomplete\\b|\\bbasket case\\b|\\bin boxes\\b|\\bdisassembled\\b|\\btaken apart\\b|missing parts",
+      "parts": {"usd": 300, "guess": true},
+      "hours": 6,
+      "others_worth": 0.75
+    },
+    "forks": {
+      "label": "Fork seals",
+      "match": "\\b(?:fork|seal)s?[^.\\n]{0,15}\\bleak\\w*|\\bleak\\w* (?:fork|seal)|\\bblown (?:fork )?seals?|\\bneeds?\\b(?! (?:nothing|no\\b))[^.\\n]{0,40}?\\b(?:fork )?seals\\b",
+      "parts": {"usd": 45, "guess": true},
+      "hours": 3
+    },
+    "tires": {
+      "label": "Tires",
+      "match": "\\bneeds?\\b(?! (?:nothing|no\\b))[^.\\n]{0,40}?\\bt[iy]res?\\b|\\bbald t[iy]res?",
+      "parts": {"usd": 160, "guess": true},
+      "hours": 2
+    },
+    "battery": {
+      "label": "Battery",
+      "match": "\\b(?:dead|bad|no) battery|\\bneeds?\\b(?! (?:nothing|no\\b))[^.\\n]{0,40}?\\bbattery\\b",
+      "parts": {"usd": 70, "guess": true},
+      "hours": 0.5
+    },
+    "chain": {
+      "label": "Chain and sprockets",
+      "match": "\\bneeds?\\b(?! (?:nothing|no\\b))[^.\\n]{0,40}?\\b(?:chain|sprockets?)\\b",
+      "parts": {"usd": 110, "guess": true},
+      "hours": 1
+    },
+    "brakes": {
+      "label": "Brakes",
+      "match": "\\bneeds?\\b(?! (?:nothing|no\\b))[^.\\n]{0,40}?\\bbrakes?\\b|\\b(?:no|bad) (?:front |rear )?brakes?\\b",
+      "parts": {"usd": 60, "guess": true},
+      "hours": 1.5
+    },
+    "bodywork": {
+      "label": "Plastics or seat",
+      "match": "\\bneeds?\\b(?! (?:nothing|no\\b))[^.\\n]{0,40}?\\b(?:plastics?|seat|fairings?)\\b|\\bcracked plastics?",
+      "parts": {"usd": 140, "guess": true},
+      "hours": 1.5
+    },
+    "no_title": {
+      "label": "Bonded title",
+      "match": "\\bno title\\b|\\b(?:lost|missing) (?:the )?title|\\bbill of sale only|\\bdon'?t have (?:a |the )?title|\\bwithout (?:a )?title",
+      "parts": {"usd": 200, "source": "bonded_title"},
+      "hours": 2,
+      "resale_worth": 0.85,
+      "frame_worth": 0.6
+    },
+    "salvage": {
+      "label": "Salvage or rebuilt title",
+      "match": "\\bsalvage\\b|\\brebuilt title\\b",
+      "parts": {"usd": 0, "guess": true},
+      "hours": 0,
+      "resale_worth": 0.7
+    }
+  },
+  "bikes": {
+    "scooter": {
+      "label": "Name-brand scooter",
+      "match": "\\bruckus\\b|\\bmetropolitan\\b|\\bzuma\\b|\\bvino\\b|\\bjog\\b|\\bvespa\\b|\\bkymco\\b|\\bgenuine buddy\\b|\\bhonda (?:elite|aero|spree|express)\\b|\\bnps[- ]?50\\w?\\b",
+      "resale": [
+        {"year": 1985, "usd": 600, "guess": true},
+        {"year": 2005, "usd": 1000, "source": "mopeds"},
+        {"year": 2017, "usd": 1660, "source": "jd_ruckus_17"},
+        {"year": 2024, "usd": 2300, "source": "mopeds"}
+      ],
+      "parts": {
+        "engine": {"usd": 400, "ship": 90, "guess": true},
+        "frame": {"usd": 80, "ship": 60, "guess": true},
+        "suspension": {"usd": 90, "ship": 35, "guess": true},
+        "wheels": {"usd": 90, "ship": 45, "guess": true},
+        "electrics": {"usd": 90, "ship": 10, "guess": true},
+        "bodywork": {"usd": 130, "ship": 22, "guess": true},
+        "rest": {"usd": 90, "ship": 30, "guess": true}
+      },
+      "top_end_parts": {"usd": 90, "guess": true},
+      "full_rebuild_parts": {"usd": 350, "guess": true},
+      "crash_parts": {"usd": 150, "guess": true}
+    },
+    "moped": {
+      "label": "Cheap moped or scooter",
+      "match": "\\bmopeds?\\b|\\bscooters?\\b|\\btomos\\b|\\bpuch\\b|\\bgy6\\b",
+      "resale": [
+        {"year": 1980, "usd": 700, "guess": true},
+        {"year": 2000, "usd": 550, "guess": true},
+        {"year": 2015, "usd": 550, "guess": true},
+        {"year": 2023, "usd": 800, "guess": true}
+      ],
+      "parts": {
+        "engine": {"usd": 180, "ship": 90, "guess": true},
+        "frame": {"usd": 30, "ship": 60, "guess": true},
+        "suspension": {"usd": 40, "ship": 35, "guess": true},
+        "wheels": {"usd": 50, "ship": 45, "guess": true},
+        "electrics": {"usd": 50, "ship": 10, "guess": true},
+        "bodywork": {"usd": 60, "ship": 22, "guess": true},
+        "rest": {"usd": 40, "ship": 30, "guess": true}
+      },
+      "top_end_parts": {"usd": 60, "guess": true},
+      "full_rebuild_parts": {"usd": 250, "guess": true},
+      "crash_parts": {"usd": 90, "guess": true}
+    },
+    "kids": {
+      "label": "Kids' bike",
+      "match": "\\b(?:crf|xr|z)[- ]?(?:50|70|80|110)\\w?\\b|\\bklx[- ]?110\\w*|\\btt-?r[- ]?(?:50|90|110)\\w*|\\bpw[- ]?(?:50|80)\\b|\\bkx[- ]?65\\b|\\b(?:50|65) ?sx\\b|\\bdr-?z[- ]?(?:50|70)\\b|\\bjr ?(?:50|80)\\b",
+      "resale": [
+        {"year": 2000, "usd": 600, "guess": true},
+        {"year": 2012, "usd": 900, "guess": true},
+        {"year": 2022, "usd": 1500, "guess": true}
+      ],
+      "parts": {
+        "engine": {"usd": 250, "ship": 90, "guess": true},
+        "frame": {"usd": 90, "ship": 60, "guess": true},
+        "suspension": {"usd": 90, "ship": 35, "guess": true},
+        "wheels": {"usd": 90, "ship": 45, "guess": true},
+        "electrics": {"usd": 50, "ship": 10, "guess": true},
+        "bodywork": {"usd": 60, "ship": 22, "guess": true},
+        "rest": {"usd": 60, "ship": 30, "guess": true}
+      },
+      "top_end_parts": {"usd": 80, "guess": true},
+      "full_rebuild_parts": {"usd": 200, "guess": true},
+      "crash_parts": {"usd": 80, "guess": true}
+    },
+    "mini_mx": {
+      "label": "Mini motocross (80-112cc)",
+      "match": "\\byz[- ]?(?:80|85)\\b|\\bkx[- ]?(?:80|85|100|112)\\b|\\bcr[- ]?(?:80|85)r?b?\\b|\\bcrf[- ]?150 ?rb?\\b|\\brm[- ]?(?:80|85|100)\\b|\\b85 ?sx\\b|\\btc ?85\\b",
+      "resale": [
+        {"year": 2000, "usd": 800, "guess": true},
+        {"year": 2012, "usd": 1500, "guess": true},
+        {"year": 2022, "usd": 3300, "guess": true}
+      ],
+      "parts": {
+        "engine": {"usd": 1000, "ship": 250, "source": "mx_engines"},
+        "frame": {"usd": 170, "ship": 120, "guess": true},
+        "suspension": {"usd": 250, "ship": 70, "guess": true},
+        "wheels": {"usd": 240, "ship": 90, "guess": true},
+        "electrics": {"usd": 120, "ship": 20, "guess": true},
+        "bodywork": {"usd": 110, "ship": 45, "guess": true},
+        "rest": {"usd": 150, "ship": 60, "guess": true}
+      },
+      "top_end_parts": {"usd": 140, "guess": true},
+      "full_rebuild_parts": {"usd": 420, "guess": true},
+      "crash_parts": {"usd": 150, "guess": true}
+    },
+    "trail": {
+      "label": "Trail bike (air-cooled)",
+      "match": "\\bcrf[- ]?(?:100|125|150|230|250) ?fb?\\b|\\bcrf[- ]?(?:100|125|230)\\b|\\bxr[- ]?(?:75|100|185|200|250)r?\\b|\\btt-?r[- ]?(?:125|225|230|250)\\w*|\\bklx[- ]?(?:125|140|230r|300r)\\w*|\\bdr-?z[- ]?125\\w*",
+      "resale": [
+        {"year": 2000, "usd": 900, "guess": true},
+        {"year": 2012, "usd": 1700, "guess": true},
+        {"year": 2022, "usd": 3000, "guess": true}
+      ],
+      "parts": {
+        "engine": {"usd": 450, "ship": 250, "guess": true},
+        "frame": {"usd": 140, "ship": 120, "guess": true},
+        "suspension": {"usd": 170, "ship": 70, "guess": true},
+        "wheels": {"usd": 200, "ship": 90, "guess": true},
+        "electrics": {"usd": 90, "ship": 20, "guess": true},
+        "bodywork": {"usd": 90, "ship": 45, "guess": true},
+        "rest": {"usd": 110, "ship": 60, "guess": true}
+      },
+      "top_end_parts": {"usd": 150, "guess": true},
+      "full_rebuild_parts": {"usd": 400, "guess": true},
+      "crash_parts": {"usd": 130, "guess": true}
+    },
+    "mx250f": {
+      "label": "250/350 four-stroke dirt bike",
+      "match": "\\b(?:yz|wr)[- ]?250[- ]?fx?\\b|\\bcrf[- ]?250 ?(?:r|x|rx)?\\b(?! ?[lf]\\b)|\\bkx[- ]?f[- ]?250\\b|\\bkx[- ]?250[- ]?[fx]\\b|\\brm-?z[- ]?250\\b|\\b(?:250|350) ?(?:sx|xc|exc)[- ]?f\\w*|\\bf[ce] ?(?:250|350)\\b",
+      "resale": [
+        {"year": 2000, "usd": 800, "guess": true},
+        {"year": 2007, "usd": 925, "source": "jd_crf250_07"},
+        {"year": 2015, "usd": 2600, "guess": true},
+        {"year": 2024, "usd": 5910, "source": "jd_crf250_24"}
+      ],
+      "parts": {
+        "engine": {"usd": 2000, "ship": 250, "source": "mx_engines"},
+        "frame": {"usd": 260, "ship": 120, "source": "mx_frames"},
+        "suspension": {"usd": 450, "ship": 70, "source": "nb_parts"},
+        "wheels": {"usd": 380, "ship": 90, "source": "mx_wheels"},
+        "electrics": {"usd": 240, "ship": 20, "guess": true},
+        "bodywork": {"usd": 160, "ship": 45, "source": "nb_parts"},
+        "rest": {"usd": 280, "ship": 60, "guess": true}
+      },
+      "top_end_parts": {"usd": 400, "guess": true},
+      "full_rebuild_parts": {"usd": 1000, "guess": true},
+      "crash_parts": {"usd": 250, "guess": true},
+      "match_from": {"year": 2019, "match": "\\bkx[- ]?250\\b", "note": "KX250 became a four-stroke name"}
+    },
+    "mx450": {
+      "label": "400-530 four-stroke dirt bike",
+      "match": "\\b(?:yz|wr)[- ]?(?:400|426|450)[- ]?fx?\\b|\\bcrf[- ]?450 ?(?:r|x|rx|rwe)?\\b(?! ?l\\b)|\\bkx[- ]?f?[- ]?450[- ]?[fx]?\\b|\\brm-?z[- ]?450\\b|\\b(?:400|450|500|525|530) ?(?:sx|xc|exc|mxc)\\w*(?:[- ]?[fw])?\\b|\\bf[ce] ?(?:450|501)\\b",
+      "resale": [
+        {"year": 2003, "usd": 900, "guess": true},
+        {"year": 2012, "usd": 2445, "source": "jd_crf450_12"},
+        {"year": 2022, "usd": 5500, "guess": true}
+      ],
+      "parts": {
+        "engine": {"usd": 2000, "ship": 250, "source": "mx_engines"},
+        "frame": {"usd": 270, "ship": 120, "source": "mx_frames"},
+        "suspension": {"usd": 450, "ship": 70, "source": "nb_parts"},
+        "wheels": {"usd": 380, "ship": 90, "source": "mx_wheels"},
+        "electrics": {"usd": 250, "ship": 20, "guess": true},
+        "bodywork": {"usd": 160, "ship": 45, "source": "nb_parts"},
+        "rest": {"usd": 300, "ship": 60, "guess": true}
+      },
+      "top_end_parts": {"usd": 450, "source": "engine_rebuild"},
+      "full_rebuild_parts": {"usd": 1100, "guess": true},
+      "crash_parts": {"usd": 250, "guess": true}
+    },
+    "mx125": {
+      "label": "125-200 two-stroke dirt bike",
+      "match": "\\byz[- ]?125x?\\b|\\bcr[- ]?125r?\\b|\\bkx[- ]?125\\b|\\brm[- ]?125\\b|\\b(?:125|144|150|200) ?(?:sx|xc|exc)(?:[- ]?w)?\\b|\\bt[cx] ?(?:125|150)\\b|\\bkdx[- ]?(?:200|220)\\w?\\b",
+      "resale": [
+        {"year": 1995, "usd": 900, "guess": true},
+        {"year": 2006, "usd": 1300, "guess": true},
+        {"year": 2016, "usd": 1995, "source": "jd_yz125_16"},
+        {"year": 2023, "usd": 4500, "guess": true}
+      ],
+      "parts": {
+        "engine": {"usd": 1500, "ship": 250, "source": "mx_engines"},
+        "frame": {"usd": 250, "ship": 120, "source": "mx_frames"},
+        "suspension": {"usd": 400, "ship": 70, "source": "nb_parts"},
+        "wheels": {"usd": 360, "ship": 90, "source": "mx_wheels"},
+        "electrics": {"usd": 140, "ship": 20, "guess": true},
+        "bodywork": {"usd": 150, "ship": 45, "source": "nb_parts"},
+        "rest": {"usd": 240, "ship": 60, "guess": true}
+      },
+      "top_end_parts": {"usd": 160, "guess": true},
+      "full_rebuild_parts": {"usd": 500, "guess": true},
+      "crash_parts": {"usd": 220, "guess": true}
+    },
+    "mx250_2t": {
+      "label": "250-500 two-stroke dirt bike",
+      "match": "\\byz[- ]?250x?\\b|\\bcr[- ]?(?:250|500)r?\\b|\\bkx[- ]?(?:250|500)\\b|\\brmx?[- ]?250\\b|\\b(?:250|300|380) ?(?:sx|xc|exc|mxc)(?:[- ]?w)?\\b|\\bt[cex] ?(?:250|300)\\b|\\bwr[- ]?250\\b(?! ?[rx]\\b)",
+      "resale": [
+        {"year": 1995, "usd": 1000, "guess": true},
+        {"year": 2010, "usd": 1275, "source": "jd_yz250_10"},
+        {"year": 2022, "usd": 5000, "guess": true}
+      ],
+      "parts": {
+        "engine": {"usd": 1800, "ship": 250, "source": "mx_engines"},
+        "frame": {"usd": 270, "ship": 120, "source": "mx_frames"},
+        "suspension": {"usd": 430, "ship": 70, "source": "nb_parts"},
+        "wheels": {"usd": 370, "ship": 90, "source": "mx_wheels"},
+        "electrics": {"usd": 140, "ship": 20, "guess": true},
+        "bodywork": {"usd": 150, "ship": 45, "source": "nb_parts"},
+        "rest": {"usd": 260, "ship": 60, "guess": true}
+      },
+      "top_end_parts": {"usd": 180, "guess": true},
+      "full_rebuild_parts": {"usd": 550, "guess": true},
+      "crash_parts": {"usd": 230, "guess": true}
+    },
+    "dual": {
+      "label": "Dual sport",
+      "match": "\\bklr[- ]?\\d{3}\\w?\\b|\\bklx[- ]?(?:230|250|300|400)\\w*|\\bcrf[- ]?(?:250|300|450) ?(?:l|rl|rally)\\b|\\bxr[- ]?(?:350|400|500|600|650)[rl]?\\b|\\bdr[- ]?(?:200|250|350|650)\\w*|\\bdr-?z[- ]?400\\w*|\\bwr[- ]?250 ?[rx]\\b|\\bxt[- ]?\\d{3}\\w?\\b|\\btw[- ]?200\\b",
+      "resale": [
+        {"year": 1998, "usd": 1500, "guess": true},
+        {"year": 2008, "usd": 2500, "guess": true},
+        {"year": 2019, "usd": 5170, "source": "jd_drz_19"}
+      ],
+      "parts": {
+        "engine": {"usd": 1300, "ship": 250, "source": "klr_engines"},
+        "frame": {"usd": 200, "ship": 120, "guess": true},
+        "suspension": {"usd": 250, "ship": 70, "guess": true},
+        "wheels": {"usd": 250, "ship": 90, "guess": true},
+        "electrics": {"usd": 220, "ship": 20, "guess": true},
+        "bodywork": {"usd": 170, "ship": 45, "guess": true},
+        "rest": {"usd": 250, "ship": 60, "guess": true}
+      },
+      "top_end_parts": {"usd": 300, "guess": true},
+      "full_rebuild_parts": {"usd": 900, "guess": true},
+      "crash_parts": {"usd": 300, "guess": true}
+    },
+    "sportster": {
+      "label": "Harley Sportster",
+      "match": "\\bsportster\\b|\\bxlh?[- ]?(?:883|1200)\\w*|\\biron ?(?:883|1200)\\b|\\bforty[- ]?eight\\b",
+      "resale": [
+        {"year": 1995, "usd": 2200, "guess": true},
+        {"year": 2007, "usd": 3000, "guess": true},
+        {"year": 2018, "usd": 5500, "guess": true}
+      ],
+      "parts": {
+        "engine": {"usd": 1200, "ship": 250, "source": "xl_engines"},
+        "frame": {"usd": 300, "ship": 120, "guess": true},
+        "suspension": {"usd": 260, "ship": 70, "guess": true},
+        "wheels": {"usd": 350, "ship": 90, "guess": true},
+        "electrics": {"usd": 250, "ship": 20, "guess": true},
+        "bodywork": {"usd": 350, "ship": 45, "guess": true},
+        "rest": {"usd": 350, "ship": 60, "guess": true}
+      },
+      "top_end_parts": {"usd": 500, "guess": true},
+      "full_rebuild_parts": {"usd": 1400, "source": "xl_engines"},
+      "crash_parts": {"usd": 450, "guess": true}
+    },
+    "sport": {
+      "label": "Sport bike (600cc and up)",
+      "match": "\\bcbr[- ]?(?:600|900|929|954|1000)\\w*|\\b(?:yzf[- ]?)?r(?:6|1)s?\\b|\\bgsx-?r[- ]?\\d*|\\bzx[- ]?(?:6|7|9|10|12|14)\\w*|\\bhayabusa\\b|\\bninja ?(?:600|636|1000)\\w*",
+      "resale": [
+        {"year": 1998, "usd": 1800, "guess": true},
+        {"year": 2008, "usd": 3800, "guess": true},
+        {"year": 2019, "usd": 8000, "guess": true}
+      ],
+      "parts": {
+        "engine": {"usd": 1500, "ship": 250, "source": "cbr_engines"},
+        "frame": {"usd": 350, "ship": 120, "guess": true},
+        "suspension": {"usd": 380, "ship": 70, "guess": true},
+        "wheels": {"usd": 400, "ship": 90, "guess": true},
+        "electrics": {"usd": 350, "ship": 20, "guess": true},
+        "bodywork": {"usd": 500, "ship": 45, "guess": true},
+        "rest": {"usd": 380, "ship": 60, "guess": true}
+      },
+      "top_end_parts": {"usd": 600, "guess": true},
+      "full_rebuild_parts": {"usd": 1800, "source": "cbr_engines"},
+      "crash_parts": {"usd": 900, "guess": true}
+    },
+    "street": {
+      "label": "Smaller street bike",
+      "match": "\\bninja ?(?:250|300|400|500|650)\\w*|\\bcbr[- ]?(?:250|300|500)\\w*|\\bex[- ]?(?:250|300|500)\\w?\\b|\\b(?:yzf[- ]?)?r3\\b|\\bsv[- ]?650\\w?\\b|\\bfz-?0?[67]\\w?\\b|\\bmt-?0?[37]\\b|\\bgs[- ]?500\\w?\\b|\\bgrom\\b|\\bcb[- ]?(?:300|500|650|750)\\w?\\b",
+      "resale": [
+        {"year": 1998, "usd": 1300, "guess": true},
+        {"year": 2010, "usd": 2310, "source": "jd_ninja_10"},
+        {"year": 2020, "usd": 4300, "guess": true}
+      ],
+      "parts": {
+        "engine": {"usd": 700, "ship": 250, "guess": true},
+        "frame": {"usd": 220, "ship": 120, "guess": true},
+        "suspension": {"usd": 200, "ship": 70, "guess": true},
+        "wheels": {"usd": 240, "ship": 90, "guess": true},
+        "electrics": {"usd": 230, "ship": 20, "guess": true},
+        "bodywork": {"usd": 250, "ship": 45, "guess": true},
+        "rest": {"usd": 230, "ship": 60, "guess": true}
+      },
+      "top_end_parts": {"usd": 350, "guess": true},
+      "full_rebuild_parts": {"usd": 900, "guess": true},
+      "crash_parts": {"usd": 500, "guess": true}
+    },
+    "cruiser": {
+      "label": "Japanese cruiser",
+      "match": "\\bshadow\\b|\\brebel\\b|\\bmagna\\b|\\bv-?star\\b|\\bvirago\\b|\\bvulcan\\b|\\bboulevard\\b|\\bintruder\\b|\\bsavage\\b|\\bvtx\\w*|\\bbolt\\b",
+      "resale": [
+        {"year": 1995, "usd": 1300, "guess": true},
+        {"year": 2007, "usd": 2400, "guess": true},
+        {"year": 2018, "usd": 4800, "guess": true}
+      ],
+      "parts": {
+        "engine": {"usd": 750, "ship": 250, "guess": true},
+        "frame": {"usd": 200, "ship": 120, "guess": true},
+        "suspension": {"usd": 200, "ship": 70, "guess": true},
+        "wheels": {"usd": 260, "ship": 90, "guess": true},
+        "electrics": {"usd": 220, "ship": 20, "guess": true},
+        "bodywork": {"usd": 300, "ship": 45, "guess": true},
+        "rest": {"usd": 280, "ship": 60, "guess": true}
+      },
+      "top_end_parts": {"usd": 450, "guess": true},
+      "full_rebuild_parts": {"usd": 1000, "guess": true},
+      "crash_parts": {"usd": 400, "guess": true}
+    }
+  },
+  "my_sales": [],
+  "sources": {
+    "ebay_fees": {
+      "what": "eBay fee for parts: 13.6% of the sale up to $7,500, plus $0.40 per order over $10",
+      "url": "https://www.ebay.com/help/selling/fees-credits-invoices/selling-fees?id=4822"
+    },
+    "fb_fees": {
+      "what": "Facebook Marketplace: no fee on a local cash sale (third-party article, not Facebook's own page)",
+      "url": "https://www.nifty.ai/post/facebook-marketplace-fee"
+    },
+    "irs_mileage": {
+      "what": "IRS 2026 business mileage rate, 72.5 cents a mile",
+      "url": "https://www.irs.gov/newsroom/irs-sets-2026-business-standard-mileage-rate-at-725-cents-per-mile-up-25-cents"
+    },
+    "engine_rebuild": {
+      "what": "Rebuild costs: shop labor $120/hr, 2003 KTM 450 piston kit $249.99 + gasket set $203.99, 2-stroke full rebuild $1,300-1,500 at a shop",
+      "url": "https://www.thepricer.org/motorcycle-engine-rebuild-cost/"
+    },
+    "carb": {
+      "what": "Carb service: $120-375 at a shop, DIY kits about $9-65 plus $18 cleaner",
+      "url": "https://www.thepricer.org/motorcycle-carburetor-cleaning-cost/"
+    },
+    "stator": {
+      "what": "Stator for a Yamaha R3: about $225 aftermarket, $502 from Yamaha (2018 owner post)",
+      "url": "https://www.r3owners.net/threads/approximate-price-to-replace-stator.32271/page-4?amp=1"
+    },
+    "bonded_title": {"what": "Bonded title: most people spend $150-400 in total, depending on the state", "url": "https://epicvin.com/blog/how-to-get-a-title-for-a-motorcycle-without-one"},
+    "mx_engines": {
+      "what": "MXLocker used dirt bike engine asking prices, e.g. CRF250R 2006-09 $2,899, CRF450R 2006-08 $2,899, RMZ450 2005-07 $2,702, YZ125 1998 $2,150, YZ250 2019 $3,749, RM85 2005-20 $1,849",
+      "url": "https://mxlocker.com/shop/dirt-bike-parts/engine/complete-engines"
+    },
+    "mx_frames": {
+      "what": "MXLocker used Yamaha frame asking prices: older dirt bikes $135-380, 2025 YZ250F $794, sport bikes $240-1,259",
+      "url": "https://mxlocker.com/shop/dirt-bike-parts/body-parts-accessories/yamaha-on-sale-frames-swingarms"
+    },
+    "mx_wheels": {
+      "what": "MXLocker used front wheel asking prices, mostly $75-225 each",
+      "url": "https://mxlocker.com/shop/dirt-bike-parts/wheels/front-wheel"
+    },
+    "nb_parts": {
+      "what": "NB Powersports eBay store: KX450F 2009-11 forks $600, wheel sets $690-760, plastics $85-313",
+      "url": "https://www.ebay.com/str/r2r/eBay-Motors/_i.html"
+    },
+    "klr_engines": {
+      "what": "eBay used KLR650 engine asking prices, mostly $990-2,100",
+      "url": "https://ar.ebay.com/b/Complete-Engines-for-Kawasaki-KLR650/171108/bn_21454807"
+    },
+    "cbr_engines": {
+      "what": "eBay used CBR600RR engine asking prices, mostly $1,350-2,100 complete, $600-900 for parts",
+      "url": "https://www.ebay.com/b/Complete-Engines-for-Honda-CBR600RR/171108/bn_21454810"
+    },
+    "xl_engines": {
+      "what": "eBay used Sportster 1200 engine asking prices, $650-2,195",
+      "url": "https://www.ebay.com/b/Complete-Engines-for-Harley-Davidson-Sportster-1200/171108/bn_21454840"
+    },
+    "jd_crf250_07": {
+      "what": "J.D. Power average retail, 2007 Honda CRF250R: $925",
+      "url": "https://www.jdpower.com/motorcycles/2007/honda/crf250r7-249cc/values"
+    },
+    "jd_crf250_24": {
+      "what": "J.D. Power average retail, 2024 Honda CRF250R: $5,910",
+      "url": "https://www.jdpower.com/motorcycles/2024/honda/crf250r-249cc/values"
+    },
+    "jd_crf450_12": {
+      "what": "J.D. Power average retail, 2012 Honda CRF450R: $2,445",
+      "url": "https://www.jdpower.com/motorcycles/2012/honda/crf450rc-449cc/values"
+    },
+    "jd_yz125_16": {
+      "what": "J.D. Power average retail, 2016 Yamaha YZ125: $1,995",
+      "url": "https://www.jdpower.com/motorcycles/2016/yamaha/yz125-124cc/values"
+    },
+    "jd_yz250_10": {
+      "what": "J.D. Power average retail, 2010 Yamaha YZ250: $1,275",
+      "url": "https://www.jdpower.com/motorcycles/2010/yamaha/yz250z-249cc/values"
+    },
+    "jd_drz_19": {
+      "what": "J.D. Power average retail, 2019 Suzuki DR-Z400SM: $5,170",
+      "url": "https://www.jdpower.com/motorcycles/2019/suzuki/dr-z400sml9-400cc/values"
+    },
+    "jd_ninja_10": {
+      "what": "J.D. Power average retail, 2010 Kawasaki Ninja 250R: $2,310",
+      "url": "https://www.jdpower.com/motorcycles/2010/kawasaki/ex250jaf-ninja-250r-248cc/values"
+    },
+    "jd_ruckus_17": {
+      "what": "J.D. Power average retail, 2017 Honda Ruckus: $1,660",
+      "url": "https://www.jdpower.com/motorcycles/2017/honda/nps50h-ruckus-49cc/values"
+    },
+    "mopeds": {
+      "what": "Used moped prices: $400-800 needing work, $1,000-1,800 running, over $2,000 nearly new",
+      "url": "https://engineerfix.com/how-much-does-a-used-moped-cost/"
+    },
+    "flippers": {
+      "what": "Vital MX forum: flippers aim for $400-700 a bike; one who parts out old two-strokes averages about $1,000 but takes over a year to sell everything",
+      "url": "https://www.vitalmx.com/forums/Moto-Related,20/Flipping-bikes-for-side-income,1377428?page=2"
+    }
+  }
+}

@@ -96,13 +96,16 @@ dashboard. **[Get the free step-by-step guide](https://deal.myceliumai.com.au)**
 ```bash
 pip install -r requirements.txt
 cp .env.example .env          # then paste your Apify token into .env
+cp config.local.example.json config.local.json   # your area, kept private by git
 # edit config.json, or ask Claude: "set this up for a 2016-2021 Ranger under $35k, I live in Geelong"
 python fetch_listings.py      # prints the worst-case cost and asks before spending
 python build_data.py          # fair prices, extras, red flags, picks -> data.js
 # open index.html
 ```
 
-Your search lives in **`config.json`**:
+What you're buying lives in **`config.json`** (currently set to motorcycles and dirt bikes to flip). Where you live goes in
+**`config.local.json`**, which git ignores and which wins over `config.json`. The original car search looked like this,
+with both parts together:
 
 ```jsonc
 {
@@ -114,11 +117,34 @@ Your search lives in **`config.json`**:
     { "name": "Hilux", "match": "hilux", "min_year": 2005, "max_year": 2022 }
   ],
   "exclude": "\\b4x2\\b|\\b2wd\\b|wanted|parts only",               // deal-breakers
-  "facebook": { "city_slug": "perth", "queries": ["toyota prado", "toyota hilux"], "results_per_query": 150 },
+  "facebook": { "city_slug": "perth", "queries": ["toyota prado", "toyota hilux"], "results_per_query": 150,
+                "full_ads": 0 },                                      // read the whole ad for this many promising ones (0 = off, untested)
   "gumtree":  { "enabled": true, "location_id": "3008303", "keywords": ["toyota prado", "toyota hilux"], "max_items": 200 },
   "budget_usd": 4.0                                                     // the run refuses to start above this
 }
 ```
+
+## 🔧 Fix it or part it out? (motorcycles)
+
+For each bike the dashboard estimates what you'd make **fixed and resold** and **parted out**, then sorts by the better one.
+Open a card to see every number behind it. Bikes of a type it doesn't know, or with a "$1" price, get no estimate.
+
+- **`profit_costs.json`** holds every repair cost, part value and fee, in US dollars. Each one names its source or is
+  marked `"guess": true`. Part and resale values are mostly guesses, so treat the profit as a way to sort, not a promise.
+- **`my_numbers.json`** is for your own figures. They win over the built-in ones, and git ignores the file. For example:
+
+```json
+{
+  "settings": { "target_profit": { "value": 500 }, "your_time_per_hour": { "value": 20 } },
+  "faults":   { "clutch": { "parts": { "usd": 120 } } },
+  "bikes":    { "mx250f": { "parts": { "engine": { "usd": 1600 } } } },
+  "my_sales": [ { "type": "mx250f", "year": 2009, "price": 2100 } ]
+}
+```
+
+A sale of yours is used for the same type of bike within 3 years. The type names are the headings under `bikes`.
+
+Try it free on made-up bikes: `python profit.py samples/bikes.json`
 
 ## 💸 What it costs
 
@@ -127,6 +153,7 @@ Your search lives in **`config.json`**:
 | Apify account | **Free**, with US$5 of usage included every month |
 | A Facebook Marketplace listing | ~US$0.006 |
 | A Gumtree listing | ~US$0.002 |
+| Reading one full Facebook ad (description) | ~US$0.0124 |
 | **A typical search** (300 Facebook + 200 Gumtree) | **~US$2.20**, inside the free credit |
 | Claude | A Pro plan or higher, for the Claude app's Code tab |
 
@@ -143,9 +170,13 @@ Your search lives in **`config.json`**:
 
 | File | What it does |
 |---|---|
-| `config.json` | Your hunt: models, years, budget, suburb, radius, search words, spend limit |
+| `config.json` | Your hunt: models, years, budget, search words, spend limit |
+| `config.local.json` | Your area: home, country, radius, Facebook city. Private, never uploaded |
+| `settings.py` | Reads the two settings files together |
 | `fetch_listings.py` | Pulls listings via Apify, with a cost check and a hard spend cap |
 | `build_data.py` | Fair prices, distance, accessories, red flags, scores, picks → `data.js` + `thumbs/` |
+| `profit.py` | Estimates profit per bike: fix and resell vs part out |
+| `profit_costs.json` | The repair costs, part values and fees it uses, with sources |
 | `index.html` | The dashboard. Double-click to open |
 | `CLAUDE.md` | Instructions that tell Claude how to set up and run all of this for you, safely |
 

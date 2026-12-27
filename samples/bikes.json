@@ -1,0 +1,156 @@
+[
+ {
+  "title": "2008 Honda CRF250R blown motor",
+  "price": 700,
+  "year": 2008,
+  "desc": "Motor is blown, rest of bike is in good shape. Clean title.",
+  "dist": 30
+ },
+ {
+  "title": "2009 Yamaha YZ250F",
+  "price": 2300,
+  "year": 2009,
+  "desc": "Runs great, new top end last year.",
+  "dist": 20
+ },
+ {
+  "title": "2007 Kawasaki KX250F",
+  "price": 1900,
+  "year": 2007,
+  "desc": "Runs good, starts first kick.",
+  "dist": 40
+ },
+ {
+  "title": "2010 Suzuki RMZ250",
+  "price": 2400,
+  "year": 2010,
+  "desc": "Runs strong. Never crashed.",
+  "dist": 60
+ },
+ {
+  "title": "2006 Honda CRF250X",
+  "price": 2200,
+  "year": 2006,
+  "desc": "Runs and rides great, needs nothing.",
+  "dist": 15
+ },
+ {
+  "title": "2008 Yamaha YZ250F won't start",
+  "price": 650,
+  "year": 2008,
+  "desc": "Sat for two years, ran when parked. Has title.",
+  "dist": 25
+ },
+ {
+  "title": "2004 Honda CRF450R roller",
+  "price": 400,
+  "year": 2004,
+  "desc": "No engine. Good forks and wheels.",
+  "dist": 70
+ },
+ {
+  "title": "2012 KTM 450 SX-F needs clutch",
+  "price": 2200,
+  "year": 2012,
+  "desc": "Runs strong but clutch is slipping.",
+  "dist": 50
+ },
+ {
+  "title": "2001 Yamaha YZ125",
+  "price": 500,
+  "year": 2001,
+  "desc": "Seized. No title, bill of sale only.",
+  "dist": 35
+ },
+ {
+  "title": "2005 Yamaha YZ250 2 stroke",
+  "price": 1500,
+  "year": 2005,
+  "desc": "",
+  "dist": 45
+ },
+ {
+  "title": "2007 Honda CBR600RR wrecked",
+  "price": 1200,
+  "year": 2007,
+  "desc": "Laid down on the left side, bent forks, runs great.",
+  "dist": 80
+ },
+ {
+  "title": "2009 Kawasaki KLR650",
+  "price": 1300,
+  "year": 2009,
+  "desc": "Not running, has old gas in it. Clean title",
+  "dist": 22
+ },
+ {
+  "title": "2006 Harley Sportster 883",
+  "price": 2500,
+  "year": 2006,
+  "desc": "Runs good. needs battery and tires",
+  "dist": 12
+ },
+ {
+  "title": "2010 Honda CRF50F",
+  "price": 350,
+  "year": 2010,
+  "desc": "Needs carb cleaned",
+  "dist": 8
+ },
+ {
+  "title": "2003 Honda XR100R",
+  "price": 1,
+  "year": 2003,
+  "desc": "Make offer",
+  "dist": 18
+ },
+ {
+  "title": "2015 Coolster 125 pit bike",
+  "price": 300,
+  "year": 2015,
+  "desc": "Runs good",
+  "dist": 10
+ },
+ {
+  "title": "Honda Ruckus won't start",
+  "price": 350,
+  "year": 2012,
+  "desc": "Sat all winter. Title in hand.",
+  "dist": 10
+ },
+ {
+  "title": "Taotao 50cc moped",
+  "price": 150,
+  "year": 2019,
+  "desc": "Needs battery and carb cleaned",
+  "dist": 5
+ },
+ {
+  "title": "2003 Yamaha YZ250 project",
+  "price": 300,
+  "year": 2003,
+  "desc": "Parts bike, no title. No idea what is wrong with it.",
+  "dist": 20
+ },
+ {
+  "title": "2011 Suzuki GSXR 600 totaled",
+  "price": 900,
+  "year": 2011,
+  "desc": "Salvage title. Front end damage, motor runs good. Great parts bike.",
+  "dist": 35
+ },
+ {
+  "title": "2013 Yamaha YZ450F crashed",
+  "price": 600,
+  "year": 2013,
+  "desc": "Bent frame, runs good.",
+  "dist": 30
+ },
+ {
+  "title": "2009 Honda CRF250R",
+  "price": 1000,
+  "year": 2009,
+  "desc": "Runs great, moving and need it gone.",
+  "dist": 20
+ }
+]
