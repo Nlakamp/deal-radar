@@ -16,6 +16,8 @@ KM_PER_MILE = 1.609
 MIN_COMPS = 4           # fewer similar bikes than this and the book value is used instead
 COMP_YEARS = 3          # "similar" means the same type of bike within this many years
 PLACEHOLDER_PRICE = 50  # a "$1" ad hides its real price, so there is no profit to work out
+ENGINE_FAULTS = {"no_engine", "engine", "top_end", "not_running", "unknown"}
+PARTING = r"\bpart(?:ing|ed)[- ](?:it |this |bike )?out\b"      # the seller may be selling pieces, not the bike
 NEGATED = r"(?:\bno|\bnever|\bnot|\bnothing|\bwithout|\bzero|\bisn'?t|\bdoesn'?t|\bdon'?t)(?: been| any| have)?\W+$"
 
 
@@ -88,11 +90,11 @@ def _repair(key, bike, costs, age):
     if f["cost_from"] == "mix":
         some = [(share, _repair(k, bike, costs, age)) for k, share in f["mix"].items()]
         return sum(s * r[0] for s, r in some), sum(s * r[1] for s, r in some), True
-    if f["cost_from"] == "used_engine":
-        e = bike["parts"]["engine"]
+    if f["cost_from"] in ("used_engine", "used_frame"):
+        e = bike["parts"][f["cost_from"][5:]]
         return e["usd"] * age + e["ship"], f["hours"], bool(e.get("guess"))
     fig = bike[f["cost_from"]]
-    return fig["usd"], f["hours"], bool(fig.get("guess"))
+    return fig["usd"] * f.get("cost_times", 1), f["hours"], bool(fig.get("guess"))
 
 
 def _resale(row, year, kind, rows, costs):
@@ -134,7 +136,7 @@ def estimate(row, rows, costs):
         fix_hours += hours
         if cost:
             repairs.append(dict(label=fdefs[k]["label"], cost=round(cost), guess=guess))
-    unknown = not row["_broken"] and not row["_runs"]
+    unknown = not row["_runs"] and not ENGINE_FAULTS & set(faults)      # a crashed bike may have a bad engine too
     if unknown:
         repairs.append(dict(label="Set aside: ad doesn't say if it runs", cost=s["unknown_condition_allowance"], guess=True))
     if s["do_repairs_yourself"]:
@@ -145,21 +147,24 @@ def estimate(row, rows, costs):
     fix = resale - fix_fee - price - travel - s["prep_cost"] - sum(r["cost"] for r in repairs) - round(fix_time)
 
     # Route 2: strip it and sell the parts
-    parts, shipping, sold = [], 0, 0
+    parts, shipping, buyer_shipping, sold = [], 0, 0, 0
     for name, p in bike["parts"].items():
         worth = 1
         for k in faults:
             f = fdefs[k]
             worth *= f.get("engine_worth", 1) if name == "engine" else f.get("others_worth", 1)
+            worth *= f.get("part_worth", {}).get(name, 1)
             worth *= f.get("frame_worth", 1) if name == "frame" else 1
         if not worth:
             continue
         value = p["usd"] * age * worth * s["parts_sold_vs_asking"] * s["parts_share_that_sells"]
         parts.append(dict(label=costs["part_labels"][name], value=round(value), guess=bool(p.get("guess"))))
-        shipping += p["ship"] * s["parts_share_that_sells"] * s["parts_shipping_you_pay"]
+        ship = p["ship"] * s["parts_share_that_sells"]
+        shipping += ship * s["parts_shipping_you_pay"]
+        buyer_shipping += ship * (1 - s["parts_shipping_you_pay"])
         sold += 1
     revenue = sum(p["value"] for p in parts)
-    fees = round(revenue * s["parts_fee_rate"] + sold * s["parts_fee_per_order"])
+    fees = round((revenue + buyer_shipping) * (1 + s["ebay_buyer_sales_tax"]) * s["parts_fee_rate"] + sold * s["parts_fee_per_order"])
     part_costs = fees + round(shipping) + s["part_out_supplies"]
     part = revenue - part_costs - price - travel - round(s["part_out_hours"] * s["your_time_per_hour"])
 
@@ -174,9 +179,15 @@ def estimate(row, rows, costs):
         warn.append("Too few similar bikes to compare, so the resale value is a rough book figure.")
     if {"not_running", "unknown"} & set(faults):
         warn.append("Cause unknown: the repair cost is an average of a carb clean, a top end and a full rebuild.")
+    if row["_parting"]:
+        warn.append("The seller may be selling parts, not the whole bike. Check what the price covers.")
+    if "frame" in faults:
+        warn.append("The title follows the frame's VIN. Sort out the paperwork before you swap frames.")
+    if {"crash", "heavy_crash"} & set(faults):
+        warn.append("Crash damage varies a lot. Look for a bent frame before you buy.")
     if "no_title" in faults:
         warn.append("No title: check the VIN for theft before you buy, even for parts.")
-    return dict(best=best, profit=profit, maxPay=max(0, price + profit - s["target_profit"]), type=bike["label"], warn=warn,
+    return dict(partsAd=row["_parting"], best=best, profit=profit, maxPay=max(0, price + profit - s["target_profit"]), type=bike["label"], warn=warn,
                 travel=travel, target=s["target_profit"],
                 fix=dict(profit=fix, resale=resale, resaleFrom=resale_from, fee=fix_fee, repairs=repairs, prep=s["prep_cost"],
                          hours=round(fix_hours, 1), time=round(fix_time)),
@@ -193,12 +204,13 @@ def add_profit(rows, costs=None):
         text = f"{r['title']}\n{r.get('desc') or ''}".lower()
         r["_kind"] = bike_type(r["title"], r.get("desc") or "", r.get("year"), costs)
         r["_faults"] = find_faults(r, costs)
+        r["_parting"] = _says(PARTING, text)
         r["_runs"] = _says(costs["runs"], text)
-        r["_broken"] = bool(set(r["_faults"]) - minor)
+        r["_broken"] = r["_parting"] or bool(set(r["_faults"]) - minor)
     for r in rows:
         r["profit"] = estimate(r, rows, costs)
     for r in rows:
-        for k in ("_kind", "_faults", "_runs", "_broken"):
+        for k in ("_kind", "_faults", "_runs", "_broken", "_parting"):
             del r[k]
     rows.sort(key=lambda r: -r["profit"]["profit"] if r["profit"] else float("inf"))
     return rows
@@ -208,7 +220,11 @@ def choose_picks(rows, n=8):
     """Replace the picks with the bikes that should clear your target profit. Leaves non-bike hunts alone."""
     if not any(r["profit"] for r in rows):
         return
-    good = [r for r in rows if r["profit"] and r["profit"]["profit"] >= r["profit"]["target"] and r["risk"] == "lo"][:n]
+    def safe(r):      # a salvage title is already in the sums and doesn't stop you selling parts; other red flags do
+        others = [f for f in r.get("flags") or [] if f[0] != "Written off / salvage" and f[1] >= 1]
+        return r["risk"] == "lo" or (len(others) < len(r.get("flags") or []) and not others)
+
+    good = [r for r in rows if r["profit"] and r["profit"]["profit"] >= r["profit"]["target"] and safe(r) and not r["profit"]["partsAd"]][:n]
     for r in rows:
         r["pick"] = any(r is g for g in good)
         if r["pick"]:

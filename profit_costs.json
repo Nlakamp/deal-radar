@@ -13,6 +13,7 @@
     "parts_share_that_sells": {"value": 0.9, "guess": true, "note": "Some parts never sell"},
     "parts_shipping_you_pay": {"value": 0.5, "guess": true, "note": "Share of shipping you pay; about half the engine ads checked charged the buyer"},
     "parts_fee_rate": {"value": 0.136, "source": "ebay_fees"},
+    "ebay_buyer_sales_tax": {"value": 0.07, "guess": true, "note": "eBay takes its fee on the total the buyer pays, sales tax and shipping included"},
     "parts_fee_per_order": {"value": 0.4, "source": "ebay_fees"},
     "resale_fee_rate": {"value": 0, "source": "fb_fees", "note": "Whole bikes sold locally for cash"},
     "prep_cost": {"value": 75, "guess": true, "note": "Oil, plug, cleaning and small bits on every bike you resell"},
@@ -51,7 +52,8 @@
     "Carb / fuel": "carb",
     "Electrical": "electrical",
     "Gearbox / clutch": "clutch",
-    "No title": "no_title"
+    "No title": "no_title",
+    "Written off / salvage": "salvage"
   },
   "faults": {
     "no_engine": {
@@ -123,10 +125,29 @@
     },
     "crash": {
       "label": "Crash damage",
-      "match": "\\bwrecked\\b|\\bcrash(?:ed)?\\b|\\bbent (?:fork|frame|bar|subframe|wheel)|\\blaid (?:it )?down|\\bwent down\\b|\\bcrash damage",
+      "match": "\\bcrash(?:ed)?\\b(?![- ]?(?:bar|guard|cage|protect|pad))|\\bbent (?:bar|handle|subframe)|\\blaid (?:it )?(?:down|over)|\\bwent down\\b|\\b(?:was|been|got) dropped|\\b(?:side|left|right)[- ](?:side )?damage",
       "hours": 6,
       "cost_from": "crash_parts",
-      "others_worth": 0.75
+      "part_worth": {"frame": 0.9, "suspension": 0.8, "wheels": 0.85, "electrics": 1, "bodywork": 0.5, "rest": 0.75},
+      "note": "part_worth = share of each part's value left after a crash (guesses)"
+    },
+    "heavy_crash": {
+      "label": "Heavy crash damage",
+      "match": "\\bwreck(?:ed)?\\b|\\btotal(?:l?ed)\\b|\\bbent (?:fork|wheel|rim)|\\b(?:was|been|got) hit\\b|\\bhit (?:a|by a) (?:deer|car|truck|curb|tree)|\\b(?:front|rear)[- ](?:end )?damage",
+      "hours": 12,
+      "cost_from": "crash_parts",
+      "cost_times": 2,
+      "part_worth": {"frame": 0.6, "suspension": 0.45, "wheels": 0.6, "electrics": 0.95, "bodywork": 0.3, "rest": 0.6},
+      "covers": ["crash"],
+      "note": "Costs twice a light crash (guess)"
+    },
+    "frame": {
+      "label": "Bent or cracked frame: buy a used one",
+      "match": "\\b(?:bent|cracked|broken|tweaked) frame|\\bframe (?:is )?(?:bent|cracked|broken|tweaked)",
+      "hours": 14,
+      "cost_from": "used_frame",
+      "part_worth": {"frame": 0},
+      "resale_worth": 0.85
     },
     "missing": {
       "label": "Missing parts",

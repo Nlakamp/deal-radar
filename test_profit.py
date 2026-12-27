@@ -36,7 +36,8 @@ def test_bike_types(costs, title, year, kind):
 @pytest.mark.parametrize("words, faults", [
     ("motor is blown", ["engine"]), ("low compression, won't start", ["top_end"]), ("Won\u2019t start", ["not_running"]), ("no engine", ["no_engine"]),
     ("needs battery and tires", ["tires", "battery"]), ("runs great, no knocking, never crashed", []), ("needs nothing, new clutch", []),
-    ("parts only", ["unknown"]), ("parts bike, seized", ["engine"]), ("doesn't need a clutch", [])])
+    ("parts only", ["unknown"]), ("parts bike, seized", ["engine"]), ("doesn't need a clutch", []), ("crash bars, runs great", []),
+    ("totaled", ["heavy_crash"]), ("hit a deer", ["heavy_crash"]), ("crashed, front end damage", ["heavy_crash"]), ("crashed, bent frame", ["crash", "frame"])])
 def test_faults(costs, words, faults):
     assert sorted(profit.find_faults(bike("Honda CRF250R", words), costs)) == sorted(faults)
 
@@ -101,3 +102,29 @@ def test_no_year_in_the_ad_is_estimated_and_says_so(costs):
     rows = profit.add_profit([bike("Honda CRF250R", "seized", year=None), bike("Honda CRF250R", "runs great", year=2006)], costs)
     p = next(r for r in rows if r["year"] is None)["profit"]
     assert any("assumes 2005" in w for w in p["warn"])
+
+
+def test_crash_lowers_both_routes(costs):
+    ok, hurt, bent = (one(costs, "Honda CRF250R", w) for w in ("runs great", "runs great, crashed", "runs great, wrecked, bent frame"))
+    for route in ("fix", "part"):
+        assert ok[route]["profit"] > hurt[route]["profit"] > bent[route]["profit"]
+    assert "Frame" not in [p["label"] for p in bent["part"]["parts"]]
+
+
+def test_crashed_bike_that_may_not_run_sets_money_aside(costs):
+    assert any("doesn't say" in r["label"] for r in one(costs, "Honda CRF250R", "crashed")["fix"]["repairs"])
+
+
+def test_ebay_fee_covers_shipping_and_tax(costs):
+    q = one(costs, "Honda CRF250R", "runs great")["part"]
+    assert q["fees"] > q["revenue"] * 1.07 * 0.136
+
+
+def test_salvage_can_be_a_pick_but_stolen_or_parting_out_cannot(costs):
+    ads = [bike("Honda CRF250R", "won't start", 50 + i, flags=f) for i, f in enumerate([[("Written off / salvage", 3)], [("Possibly stolen", 3)],
+                                                                                       [("Written off / salvage", 3), ("Money owing", 3)]])]
+    for r in ads:
+        r["risk"] = "hi"
+    ads.append(bike("Honda CRF250R", "parting out, won't start", 60, flags=[]))
+    profit.choose_picks(profit.add_profit(ads, costs))
+    assert [r["price"] for r in ads if r["pick"]] == [50]
