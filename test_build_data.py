@@ -44,7 +44,8 @@ def labels(r, key):
     ("Parts only", "Parts only"), ("selling for parts or repair", "Parts only"), ("motor is seized", "Engine trouble"),
     ("needs a top end", "Engine trouble"), ("Not running", "Not running"), ("Won\u2019t start, no spark", "Not running"),
     ("ran when parked", "Not running"), ("Project bike", "Project"), ("missing plastics", "Missing parts"),
-    ("was wrecked", "Crash damage"), ("clutch slips", "Gearbox / clutch"), ("needs carb cleaned", "Carb / fuel")])
+    ("was wrecked", "Crash damage"), ("crashed, bent forks", "Crash damage"), ("totaled by insurance", "Crash damage"),
+    ("front end damage", "Crash damage"), ("no motor, rolling chassis", "Missing parts"), ("selling as parts", "Parts only"), ("clutch slips", "Gearbox / clutch"), ("needs carb cleaned", "Carb / fuel")])
 def test_broken_bikes_stay_and_are_labelled(words, label):
     r = build(ad("x", "2014 Honda CRF250R", words, 900))["x"]
     assert label in labels(r, "faults") and r["risk"] == "lo" and r["pick"]
@@ -66,7 +67,7 @@ def test_unwanted_brand_still_dropped():
 
 
 @pytest.mark.parametrize("words", ["never crashed, no leaks or rust", "doesn't need any work", "crash bars and new piston fitted",
-                                   "has not been wrecked", "price dropped"])
+                                   "has not been wrecked", "price dropped", "never been in an accident", "no engine issues"])
 def test_good_news_is_not_a_fault(words):
     assert build(ad("x", "2014 Honda CRF250R", words, 2500))["x"]["faults"] == []
 
@@ -77,11 +78,19 @@ def test_a_no_before_a_comma_does_not_hide_the_next_fault():
 
 @pytest.mark.parametrize("words, label", [
     ("bike was stolen and recovered", "Possibly stolen"), ("no VIN on frame", "Possibly stolen"), ("still has a lien", "Money owing"),
-    ("I still owe on it", "Money owing"), ("no title", "No title"), ("bill of sale only", "No title"), ("salvage title", "Written off / salvage"),
+    ("I still owe on it", "Money owing"),
     ("deposit required to hold", "Scam warning signs"), ("pay with gift cards", "Scam warning signs")])
 def test_risky_ads_are_flagged_and_never_picked(words, label):
     r = build(ad("x", "2014 Honda CRF250R", f"Not running. {words}", 700))["x"]
     assert label in labels(r, "flags") and r["risk"] != "lo" and not r["pick"]
+
+
+@pytest.mark.parametrize("words, label", [("no title", "No title"), ("bill of sale only", "No title"), ("salvage title", "Written off / salvage")])
+def test_title_problems_are_flagged_but_can_be_parted_out(words, label):
+    r = build(ad("x", "2014 Honda CRF250R", f"Crashed, parts bike. {words}", 700))["x"]
+    assert label in labels(r, "flags") and label.lower() in r["why"] and r["pick"]
+    stolen = build(ad("x", "2014 Honda CRF250R", f"Crashed, parts bike. {words}, no VIN", 700))["x"]
+    assert "Possibly stolen" in labels(stolen, "flags") and not stolen["pick"]
 
 
 @pytest.mark.parametrize("words", ["clean title, no liens", "lien release in hand", "not stolen", "lien free", "title in hand"])
