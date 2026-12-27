@@ -220,16 +220,14 @@ def choose_picks(rows, n=8):
     """Replace the picks with the bikes that should clear your target profit. Leaves non-bike hunts alone."""
     if not any(r["profit"] for r in rows):
         return
-    def safe(r):      # a salvage title is already in the sums and doesn't stop you selling parts; other red flags do
-        others = [f for f in r.get("flags") or [] if f[0] != "Written off / salvage" and f[1] >= 1]
-        return r["risk"] == "lo" or (len(others) < len(r.get("flags") or []) and not others)
-
-    good = [r for r in rows if r["profit"] and r["profit"]["profit"] >= r["profit"]["target"] and safe(r) and not r["profit"]["partsAd"]][:n]
+    good = [r for r in rows if r["profit"] and r["profit"]["profit"] >= r["profit"]["target"] and r["risk"] == "lo" and not r["profit"]["partsAd"]][:n]
     for r in rows:
         r["pick"] = any(r is g for g in good)
         if r["pick"]:
             p = r["profit"]
             r["why"] = f"{'Fix and resell' if p['best'] == 'fix' else 'Part out'}: about ${p['profit']:,} profit"
+            title = [f[0].lower() for f in r.get("flags") or [] if f[0] in ("No title", "Written off / salvage")]
+            r["why"] += f" ({', '.join(title)})" if title else ""
 
 
 def main():

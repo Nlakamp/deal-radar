@@ -123,8 +123,8 @@ def test_ebay_fee_covers_shipping_and_tax(costs):
 def test_salvage_can_be_a_pick_but_stolen_or_parting_out_cannot(costs):
     ads = [bike("Honda CRF250R", "won't start", 50 + i, flags=f) for i, f in enumerate([[("Written off / salvage", 3)], [("Possibly stolen", 3)],
                                                                                        [("Written off / salvage", 3), ("Money owing", 3)]])]
-    for r in ads:
+    for r in ads[1:]:
         r["risk"] = "hi"
     ads.append(bike("Honda CRF250R", "parting out, won't start", 60, flags=[]))
     profit.choose_picks(profit.add_profit(ads, costs))
-    assert [r["price"] for r in ads if r["pick"]] == [50]
+    assert [r["price"] for r in ads if r["pick"]] == [50] and "salvage" in ads[-1]["why"] + ads[0]["why"]
