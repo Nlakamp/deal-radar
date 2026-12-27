@@ -134,3 +134,20 @@ def test_a_possibly_stolen_bike_is_ranked_last(costs):
     rows = [bike("Honda CRF250R", "won't start", 100), bike("Honda CRF250R", "runs great", 3000)]
     rows[0]["risk"] = "hi"
     assert [r["price"] for r in profit.add_profit(rows, costs)] == [3000, 100]
+
+
+def test_a_cheap_running_bike_is_a_pick_with_no_repair_cost(costs):
+    rows = [bike("Honda CRF250R", "runs great", 2400) for _ in range(4)]
+    cheap = bike("Honda CRF250R", "runs great", 1200, flags=[("Too cheap, ask why", 2)])
+    swap = bike("Honda CRF250R", "runs great", 1200, flags=[("Too cheap, ask why", 2), ("Swap ad", 1)])
+    cheap["risk"] = swap["risk"] = "md"
+    profit.choose_picks(profit.add_profit(rows + [cheap, swap], costs))
+    p = cheap["profit"]
+    assert p["asIs"] and not p["fix"]["repairs"] and p["best"] == "fix"
+    assert cheap["pick"] and "Buy and resell" in cheap["why"] and "too cheap" in cheap["why"] and not swap["pick"]
+
+
+def test_a_pick_that_does_not_say_it_runs_says_to_ask(costs):
+    rows = profit.add_profit([bike("Kawasaki KLR650", "", 800)], costs)
+    profit.choose_picks(rows)
+    assert rows[0]["pick"] and "ask if it runs" in rows[0]["why"]

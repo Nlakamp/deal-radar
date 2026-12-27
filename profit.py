@@ -18,6 +18,8 @@ COMP_YEARS = 3          # "similar" means the same type of bike within this many
 PLACEHOLDER_PRICE = 50  # a "$1" ad hides its real price, so there is no profit to work out
 ENGINE_FAULTS = {"no_engine", "engine", "top_end", "not_running", "unknown"}
 PARTING = r"\bpart(?:ing|ed)[- ](?:it |this |bike )?out\b"      # the seller may be selling pieces, not the bike
+TOO_CHEAP = "Too cheap, ask why"
+NAMED = (TOO_CHEAP, "No title", "Written off / salvage")      # picks can have these; the pick says so
 NEGATED = r"(?:\bno|\bnever|\bnot|\bnothing|\bwithout|\bzero|\bisn'?t|\bdoesn'?t|\bdon'?t)(?: been| any| have)?\W+$"
 
 
@@ -187,7 +189,7 @@ def estimate(row, rows, costs):
         warn.append("Crash damage varies a lot. Look for a bent frame before you buy.")
     if "no_title" in faults:
         warn.append("No title: check the VIN for theft before you buy, even for parts.")
-    return dict(partsAd=row["_parting"], best=best, profit=profit, maxPay=max(0, price + profit - s["target_profit"]), type=bike["label"], warn=warn,
+    return dict(partsAd=row["_parting"], asIs=not faults, unsure=unknown, best=best, profit=profit, maxPay=max(0, price + profit - s["target_profit"]), type=bike["label"], warn=warn,
                 travel=travel, target=s["target_profit"],
                 fix=dict(profit=fix, resale=resale, resaleFrom=resale_from, fee=fix_fee, repairs=repairs, prep=s["prep_cost"],
                          hours=round(fix_hours, 1), time=round(fix_time)),
@@ -221,14 +223,20 @@ def choose_picks(rows, n=8):
     """Replace the picks with the bikes that should clear your target profit. Leaves non-bike hunts alone."""
     if not any(r["profit"] for r in rows):
         return
-    good = [r for r in rows if r["profit"] and r["profit"]["profit"] >= r["profit"]["target"] and r["risk"] == "lo" and not r["profit"]["partsAd"]][:n]
+    def safe(r):      # a running bike has to be cheap to be worth flipping, so "too cheap" is named, not ruled out
+        flags = r.get("flags") or []
+        doubts = [f for f in flags if f[1] >= 1 and f[0] not in NAMED]
+        return r["risk"] == "lo" or (r["risk"] == "md" and any(f[0] == TOO_CHEAP for f in flags) and not doubts)
+
+    good = [r for r in rows if r["profit"] and r["profit"]["profit"] >= r["profit"]["target"] and safe(r) and not r["profit"]["partsAd"]][:n]
     for r in rows:
         r["pick"] = any(r is g for g in good)
         if r["pick"]:
             p = r["profit"]
-            r["why"] = f"{'Fix and resell' if p['best'] == 'fix' else 'Part out'}: about ${p['profit']:,} profit"
-            title = [f[0].lower() for f in r.get("flags") or [] if f[0] in ("No title", "Written off / salvage")]
-            r["why"] += f" ({', '.join(title)})" if title else ""
+            r["why"] = f"{'Part out' if p['best'] == 'part' else 'Buy and resell' if p['asIs'] else 'Fix and resell'}: about ${p['profit']:,} profit"
+            doubt = [f[0].lower() for f in r.get("flags") or [] if f[0] in NAMED]
+            doubt += ["ask if it runs"] if p["unsure"] else []
+            r["why"] += f" ({', '.join(doubt)})" if doubt else ""
 
 
 def main():

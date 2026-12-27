@@ -157,9 +157,9 @@ const signed=n=>(n<0?'−':'+')+money(n);
 function profitBox(p,title){
   if(!p)return PROFITS?'<div class="pf"><div class="big"><span>No profit estimate: type of bike or real price not clear</span></div></div>':'';
   const col=p.profit>=p.target?'var(--good)':p.profit>0?'var(--warn)':'var(--bad)', fix=p.best==='fix';
-  const how=p.profit>0?(fix?'fixed and resold':'parted out'):'loses money either way';
+  const how=p.profit>0?(!fix?'parted out':p.asIs?(p.unsure?'resold, if it runs':'resold as is'):'fixed and resold'):'loses money either way';
   return `<div class="pf"><div class="meta">${title}</div><div class="big" style="color:${col}">${signed(p.profit)} <span>${how}</span></div>
-    <div class="two"><span class="${fix?'on':''}">Fix ${signed(p.fix.profit)}</span><span class="${fix?'':'on'}">Parts ${signed(p.part.profit)}</span></div>
+    <div class="two"><span class="${fix?'on':''}">${p.asIs?'Resell':'Fix'} ${signed(p.fix.profit)}</span><span class="${fix?'':'on'}">Parts ${signed(p.part.profit)}</span></div>
     <div class="two">${p.maxPay>0?`Pay up to ${money(p.maxPay)} to make ${money(p.target)}`:`No price makes ${money(p.target)}`}</div></div>`;
 }
 function profitSums(p,price){
@@ -167,7 +167,7 @@ function profitSums(p,price){
   const row=(l,v,g)=>v?`<tr><td>${l}${g?' *':''}</td><td>${v<0?'−':''}${money(v)}</td></tr>`:'';
   const table=(t,rows,tot)=>`<table class="sum"><caption>${t}</caption>${rows}<tr class="tot"><td>Left over</td><td>${signed(tot)}</td></tr></table>`;
   const f=p.fix, q=p.part, buy=row('Asking price',-price)+row('Drive there and back',-p.travel);
-  return table(`Fix and resell${f.hours?` (about ${f.hours} hrs)`:''}`,row('Sells for',f.resale,1)+buy+f.repairs.map(r=>row(r.label,-r.cost,r.guess)).join('')
+  return table(`${p.asIs?'Buy and resell':'Fix and resell'}${f.hours?` (about ${f.hours} hrs)`:''}`,row('Sells for',f.resale,1)+buy+f.repairs.map(r=>row(r.label,-r.cost,r.guess)).join('')
       +row('Service and clean',-f.prep,1)+row('Selling fee',-f.fee)+row('Your time',-f.time),f.profit)
     +`<p class="mk">Sale price: ${f.resaleFrom}.</p>`
     +table(`Part out (about ${q.hours} hrs)`,q.parts.map(x=>row(x.label,x.value,1)).join('')+buy+row('eBay fees',-q.fees)+row('Shipping',-q.shipping,1)

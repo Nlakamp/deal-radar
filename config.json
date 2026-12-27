@@ -99,13 +99,16 @@
   "facebook": {
     "city_slug": "",
     "queries": [
+      "motorcycle",
       "dirt bike",
-      "dirt bike not running",
+      "moped",
       "motorcycle not running",
-      "motorcycle project",
-      "moped"
+      "dirt bike not running",
+      "crashed motorcycle",
+      "motorcycle parts bike",
+      "motorcycle project"
     ],
-    "results_per_query": 80,
+    "results_per_query": 50,
     "full_ads": 0
   },
   "gumtree": {
