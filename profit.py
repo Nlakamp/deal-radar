@@ -212,7 +212,8 @@ def add_profit(rows, costs=None):
     for r in rows:
         for k in ("_kind", "_faults", "_runs", "_broken", "_parting"):
             del r[k]
-    rows.sort(key=lambda r: -r["profit"]["profit"] if r["profit"] else float("inf"))
+    # possibly stolen, money owing or scam wording: a big "profit" there means nothing, so those go last
+    rows.sort(key=lambda r: (r.get("risk") == "hi", -r["profit"]["profit"] if r["profit"] else float("inf")))
     return rows
 
 

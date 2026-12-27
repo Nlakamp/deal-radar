@@ -1,6 +1,6 @@
 """Step 1 of 2: pull every listing for your hunt from Facebook Marketplace and Gumtree, via Apify.
 
-Reads config.json. Needs your Apify token in a file called .env (APIFY_TOKEN=...).
+Reads config.json + config.local.json. Needs your Apify token in a file called .env (APIFY_TOKEN=...).
 No Facebook login is used, ever: Apify's official Marketplace scraper reads public listings.
 
 Spend safety (please don't remove these):
@@ -10,7 +10,7 @@ Spend safety (please don't remove these):
 
 Facebook search results have no description, so faults mentioned only in the ad text are invisible. After the
 search, a second pass buys the full ad for the most promising listings only (facebook.full_ads in config.json,
-default 40, 0 = off).
+default 0 = off, because it has not been tested on a real run yet).
 
 Run:  python fetch_listings.py           (asks before spending)
       python fetch_listings.py --yes     (no question)
@@ -28,6 +28,8 @@ from pathlib import Path
 
 import requests
 
+from settings import load_config
+
 HERE = Path(__file__).resolve().parent
 API = "https://api.apify.com/v2"
 FB_ACTOR = "apify~facebook-marketplace-scraper"   # official Apify actor, pay per listing
@@ -35,7 +37,7 @@ GT_ACTOR = "memo23~gumtree-cheerio"               # Gumtree AU/UK/SA, pay per re
 FB_PER_ITEM = 0.0062                              # US$ per listing on the free plan (check the actor's Pricing tab)
 FB_DETAILS = 0.0062                               # US$ extra per listing for the "Listing details" add-on (free plan)
 FB_FULL_AD = FB_PER_ITEM + FB_DETAILS             # opening one ad later pays for the listing again, plus its details
-FULL_ADS_DEFAULT = 40
+FULL_ADS_DEFAULT = 0                              # off until one paid single-ad run has proved it works
 GT_PER_ITEM = 0.00175                             # US$ per result
 
 
@@ -121,7 +123,7 @@ def fetch_full_ads(ids, tok):
 
 
 def main():
-    cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
+    cfg = load_config()
     tok = token()
     fb, gt = cfg["facebook"], cfg["gumtree"]
     fb_n = fb["results_per_query"] * len(fb["queries"])

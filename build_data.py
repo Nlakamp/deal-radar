@@ -1,6 +1,6 @@
 """Step 2 of 2: turn the raw listings into your Deal Radar dashboard.
 
-Reads config.json + raw/fb.json + raw/gt.json (from fetch_listings.py). For every listing it works out:
+Reads config.json + config.local.json + raw/fb.json + raw/gt.json (from fetch_listings.py). For every listing it works out:
   year, model, km, price, distance from your home, a fair market price (fitted on THIS data: price vs
   year + km, per model), the value of the aftermarket accessories, what's broken (kept and labelled, never
   hidden), red flags such as stolen, money owing or scam wording,
@@ -23,34 +23,27 @@ import requests
 from PIL import Image
 
 import profit
+from settings import load_config
 
 HERE = Path(__file__).resolve().parent
-CFG = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
+CFG = load_config()
 RAW = HERE / "raw"
 THUMBS = HERE / "thumbs"
 HOME = (CFG["home"]["lat"], CFG["home"]["lng"])
 MAX_KM_AWAY = CFG["radius_km"]
 
-EXTRAS = [  # (regex, label, est. used value AUD) — rough resale value of the add-on, Claude's estimate
-    (r"\barb\b[^.\n]{0,20}bar|bull ?bar|roo ?bar|bullbar", "Bull bar", 1200),
-    (r"winch", "Winch", 600),
-    (r"\buhf\b|gme", "UHF radio", 250),
-    (r"dual batter|battery isolator|redarc|dc-?dc", "Dual battery", 700),
-    (r"roof ?rack|roof ?racks|rhino rack|platform rack", "Roof rack", 500),
-    (r"awning", "Awning", 300),
-    (r"roof ?top tent|rooftop tent|rtt\b", "Rooftop tent", 1500),
-    (r"canopy", "Canopy", 2000),
-    (r"\btray\b|tray back|alloy tray", "Tray", 1200),
-    (r"\blift\b|lifted|suspension|pedders|old man emu|\bome\b|airbags", "Suspension", 1000),
-    (r"\ba/?t\b|all ?terrain|mud ?terrain|\bm/?t\b|bfg|duelers?|nitto|kumho|\btoyo\b|open country", "A/T tyres", 800),
-    (r"tow ?bar|towbar|tow hitch", "Towbar", 400),
-    (r"spot ?lights?|light ?bar|driving lights", "Lights", 350),
-    (r"drawers|drawer system", "Drawers", 800),
-    (r"fridge|engel|waeco|dometic", "Fridge", 500),
-    (r"snorkel", "Snorkel", 250),
-    (r"carplay|android auto|head ?unit", "CarPlay", 300),
-    (r"brake controller|trailer brake", "Brake controller", 200),
-    (r"cargo barrier", "Cargo barrier", 150),
+EXTRAS = [  # (regex, label, est. used value) — rough resale value of the add-on. GUESSES, not researched prices
+    (r"\b(fmf|yoshimura|pro circuit|akrapovic|vance (&|and) hines|two brothers|aftermarket exhaust|slip[- ]?on)\b", "Exhaust", 150),
+    (r"\b(race tech|re-?valved|ohlins|öhlins|(rebuilt|upgraded|aftermarket) (suspension|forks?|shock))\b", "Suspension", 200),
+    (r"big bore|(new|fresh) top ?end|\bhot cams?\b", "Engine work", 200),
+    (r"\b(jet kit|power commander|fuel controller|fuel programmer)\b", "Fuelling", 80),
+    (r"(new|fresh) (tires?|tyres?)", "New tyres", 100),
+    (r"(new|fresh) (chain|sprockets?)", "New chain", 60),
+    (r"\b(pro ?taper|renthal)\b", "Handlebars", 40),
+    (r"skid ?plate|bash ?plate", "Skid plate", 40),
+    (r"saddle ?bags?|panniers?", "Luggage", 100),
+    (r"(spare|extra|box of) parts", "Spare parts", 100),
+    (r"(extra|spare|second) (set of )?(wheels?|rims?)", "Spare wheels", 150),
 ]
 FAULTS = [  # (regex, short label, severity 1-3) — things you can fix or part out. Labelled, never hidden.
     (r"\bparts only|\bfor parts\b|\bparts (?:bike|or repair)|\bpart(?:ing|ed)?[- ]out\b|\bwrecking\b|\bdonor (?:bike|car)|\bparts machine\b|\b(?:whole or|sell(?:ing)? (?:it )?(?:for|as)) parts\b", "Parts only", 3),
@@ -180,7 +173,8 @@ def model_of(text):
 
 
 def year_of(text):
-    m = re.search(r"\b(200[5-9]|201\d|202[0-6])\b", text)
+    # 1980 to 2029, but not a price ($2000) or an odometer/hours reading (2000 miles)
+    m = re.search(r"(?<![$\d.,])\b(19[89]\d|20[0-2]\d)\b(?!\s?(?:kms?|klms?|kilomet|mi\b|miles?|hours?|hrs?|dollars|obo))", text, re.I)
     return int(m.group(1)) if m else None
 
 
@@ -194,7 +188,7 @@ def norm_fb(x):
         if m:
             km = int(float(m.group(1).replace(",", "")) * (1000 if m.group(2) else 1) * (KM_PER_MILE if m.group(3).lower() == "mi" else 1))
         return dict(id="fb_" + str(x["id"]), src="fb", title=title.strip(), desc="", price=float((x.get("listing_price") or {}).get("amount") or 0),
-                    lat=None, lng=None, suburb=rg.get("city") or "", img=((x.get("primary_listing_photo") or {}).get("photo_image_url")),
+                    lat=None, lng=None, suburb=rg.get("city") or "", region=rg.get("state") or "", img=((x.get("primary_listing_photo") or {}).get("photo_image_url")),
                     url=x.get("listingUrl"), seller="Private", gb="?", fuel=None, km=km, sold=x.get("is_sold"))
     title = x.get("listingTitle") or x.get("customTitle") or ""
     desc = (x.get("description") or {}).get("text") or ""
@@ -204,21 +198,22 @@ def norm_fb(x):
     txt = f"{title}\n{desc}"
     gb = "Auto" if re.search(r"\bauto(matic)?\b", txt, re.I) else "Manual" if re.search(r"\bmanual\b|\b\d ?sp(eed)? man", txt, re.I) else "?"
     return dict(id="fb_" + str(x["id"]), src="fb", title=title.strip(), desc=desc.strip(), price=float((x.get("listingPrice") or {}).get("amount") or 0),
-                lat=loc.get("latitude"), lng=loc.get("longitude"), suburb=((x.get("locationText") or {}).get("text") or "").replace(", WA", ""),
+                lat=loc.get("latitude"), lng=loc.get("longitude"), suburb=((x.get("locationText") or {}).get("text") or ""),
                 img=img, url=x.get("itemUrl"), seller="Private", gb=gb, fuel=None, km=None, sold=x.get("isSold"))
 
 
 GEO_CACHE = HERE / "geo_cache.json"
 
 
-def geocode(city):
+def geocode(city, region=""):
+    city = ", ".join(p for p in (city, region, CFG["country"]) if p)      # "Salem" alone could be in any state
     cache = json.loads(GEO_CACHE.read_text()) if GEO_CACHE.exists() else {}
     if city in cache:
         return cache[city]
     import time
     time.sleep(1.1)
-    r = requests.get("https://nominatim.openstreetmap.org/search", params={"q": f"{city}, Australia", "format": "json", "limit": 1},
-                     headers={"User-Agent": "deal-radar-starter/1.0 (personal car search)"}, timeout=30).json()
+    r = requests.get("https://nominatim.openstreetmap.org/search", params={"q": city, "format": "json", "limit": 1},
+                     headers={"User-Agent": "deal-radar-starter/1.0 (personal vehicle search)"}, timeout=30).json()
     cache[city] = [float(r[0]["lat"]), float(r[0]["lon"])] if r else None
     GEO_CACHE.write_text(json.dumps(cache, indent=1))
     return cache[city]
@@ -260,17 +255,21 @@ def build_rows(fb, gt):
             continue
         seen.add(x["id"])
         if x["lat"] is None and x["suburb"]:
-            ll = geocode(x["suburb"])
+            ll = geocode(x["suburb"], x.get("region", ""))
             if ll:
                 x["lat"], x["lng"] = ll
         x.setdefault("unit", CFG.get("distance_unit", "km"))
         txt = f"{x['title']}\n{x['desc']}"
-        x["model"], x["year"] = model_of(txt), year_of(x["title"]) or year_of(x["desc"])
+        x["model"], x["year"] = model_of(x["title"]) or model_of(x["desc"]), year_of(x["title"]) or year_of(x["desc"])
         if not x["model"] or not x["price"] or not x["lat"] or not x["img"]:
             continue
         if re.search(EXCLUDE, txt, re.I):
             continue
         mc = next(m for m in CFG["models"] if m["name"] == x["model"])
+        if CFG.get("exclude_brands") and not mc.get("any_brand") and re.search(CFG["exclude_brands"], txt, re.I):
+            continue
+        if x["price"] > mc.get("price_max", CFG["price_max"] * 1.2):      # a group can have its own, lower limit
+            continue
         if x["year"] and not (mc.get("min_year", 1900) <= x["year"] <= mc.get("max_year", 2100)):
             continue
         if CFG.get("require_any") and not re.search(CFG["require_any"], txt, re.I):
@@ -395,7 +394,7 @@ def main():
                 extras=[e for e, _ in r["extras"]], extrasValue=r["extrasValue"], faults=[f for f, _ in r["faults"]], flags=[f for f, _ in r["flags"]], good=r["good"],
                 score=r["score"], risk=r["risk"], pick=r["pick"], why=r["why"],
                 profit=r["profit"], url=r["url"]) for r in rows]
-    meta = dict(title=CFG.get("title", "Deal Radar"), home=CFG["home"]["name"], radius=CFG["radius_km"],
+    meta = dict(title=CFG.get("title", "Deal Radar"), home=CFG["home"]["name"], radius=CFG["radius_km"], unit="mi" if CFG.get("distance_unit") == "mi" else "km",
                 models=[m["name"] for m in CFG["models"]])
     js = ("// Generated by build_data.py. Re-run it after fetch_listings.py to refresh."+"\n"
           + "window.META = " + json.dumps(meta, ensure_ascii=False) + ";\n"

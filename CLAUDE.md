@@ -7,7 +7,7 @@ before spending money.
 ## What this project does
 
 1. `fetch_listings.py` pulls listings from Facebook Marketplace and Gumtree using two Apify scrapers (paid per listing,
-   usually covered by Apify's free US$5 a month). It reads `config.json` and writes `raw/fb.json` + `raw/gt.json`.
+   usually covered by Apify's free US$5 a month). It reads `config.json` plus the private `config.local.json` and writes `raw/fb.json` + `raw/gt.json`.
 2. `build_data.py` turns those into `data.js`: fair market price per model (fitted on the listings themselves: price vs
    year + km), distance from home, value of aftermarket accessories, red flags, a score out of 10, and the top 8 picks.
 3. `index.html` is the dashboard. Open it in a browser. No server needed.
@@ -21,14 +21,20 @@ Ask, one at a time, only for what's missing:
 - Must-haves and deal-breakers (e.g. "auto only", "diesel only", "no 2WD"). Turn deal-breakers into the `exclude` regex
   and must-haves into `require_any`.
 
-Then edit `config.json`:
+**Privacy:** the repository is public. Put everything that shows where they live (`home`, `country`, `radius_km`,
+`facebook.city_slug`, `gumtree` region and location) in `config.local.json`, which git ignores. Copy
+`config.local.example.json` to start it. Never put their area in `config.json`, a commit or a pull request.
+
+Then edit `config.json` (what they're buying) and `config.local.json` (where they are):
 - `models`: one entry per model, with a lower-case regex in `match` (e.g. "prado", "hilux|hi-lux") and the year range.
 - `facebook.city_slug`: the city name as it appears in a Facebook Marketplace URL, e.g. perth, melbourne, sydney,
   brisbane, adelaide, gold-coast. If unsure, ask them to open Marketplace in a browser and copy the URL.
 - `facebook.queries`: what they'd type into Marketplace search, one per model.
 - `gumtree`: `location_id` is Gumtree's region id (3008303 = Perth). For other cities, look it up from a Gumtree
   search URL, or set `"enabled": false` to skip Gumtree.
-- `facebook.full_ads`: how many of the most promising Facebook listings to read in full (default 40, 0 = off). Search
+  The Apify scraper used here does not cover the US or Canada. `category_id` is also needed (18320 is Australian cars, not bikes).
+- `facebook.full_ads`: how many of the most promising Facebook listings to read in full (default 0 = off: Apify doesn't say its
+  scraper accepts links to single ads, so test it on 1 ad, about 1 cent, before raising it). Search
   results carry no description, so faults named only in the ad text need this. About US$0.0124 each.
 - Keep `budget_usd` at 4 unless they say otherwise.
 

@@ -1,33 +1,125 @@
 {
-  "_about": "Everything Deal Radar needs to know about your hunt. Ask Claude to change it for you: 'I'm after X and Y, budget Z, I live in W.'",
-
-  "title": "Deal Radar",
-  "home": { "name": "Perth WA", "lat": -31.9523, "lng": 115.8613 },
-  "radius_km": 200,
-  "price_min": 8000,
-  "price_max": 40000,
-
+  "_about": "What Deal Radar searches for. This file is public: your area goes in config.local.json (see config.local.example.json).",
+  "_guesses": "GUESSES, not yet confirmed: price_min, price_max, the $800 moped limit, radius_km, the years, facebook.queries. Confirmed: Japanese and other good brands, no Chinese brands except cheap mopeds (any_brand skips exclude_brands). A bike is only kept if it matches a group in models; the first match wins. Prices are in the local currency.",
+  "title": "Bike Flip Radar",
+  "home": {
+    "name": "home",
+    "lat": null,
+    "lng": null
+  },
+  "country": "",
+  "radius_km": 160,
+  "price_min": 100,
+  "price_max": 3000,
   "models": [
-    { "name": "Prado", "match": "prado", "min_year": 2009, "max_year": 2017 },
-    { "name": "Hilux", "match": "hilux", "min_year": 2005, "max_year": 2022 }
+    {
+      "name": "Mopeds",
+      "match": "\\bmopeds?\\b|\\bscooters?\\b|\\bruckus\\b|\\bzuma\\b|\\bvespa\\b",
+      "min_year": 1970,
+      "max_year": 2027,
+      "any_brand": true,
+      "price_max": 800
+    },
+    {
+      "name": "Honda CR/CRF/XR",
+      "match": "\\bcrf?[ -]?\\d{2,3}(?!\\d)|\\bxr[ -]?\\d{2,3}(?!\\d)",
+      "min_year": 1980,
+      "max_year": 2027
+    },
+    {
+      "name": "Yamaha YZ/WR/TT-R",
+      "match": "\\b(?:yz|tt-?r|pw)[ -]?\\d{2,3}(?!\\d)|\\byamaha wr[ -]?\\d{2,3}(?!\\d)|\\bwr\\d{3}[frx]\\b",
+      "min_year": 1980,
+      "max_year": 2027
+    },
+    {
+      "name": "Kawasaki KX/KLX/KDX/KLR",
+      "match": "\\b(?:kx|klx|kdx|klr)[ -]?\\d{2,3}(?!\\d)",
+      "min_year": 1980,
+      "max_year": 2027
+    },
+    {
+      "name": "Suzuki RM/RM-Z/DR/DR-Z",
+      "match": "\\b(?:rm|dr)-?z?[ -]?\\d{2,3}(?!\\d)",
+      "min_year": 1980,
+      "max_year": 2027
+    },
+    {
+      "name": "KTM/Husqvarna/GasGas/Beta",
+      "match": "\\bktm\\b|\\bhusqvarna\\b|\\bhusky\\b|\\bgas ?gas\\b|\\bbeta\\b|\\bsherco\\b",
+      "min_year": 1980,
+      "max_year": 2027
+    },
+    {
+      "name": "Sport bikes",
+      "match": "\\bninja\\b|\\bcbr[ -]?\\d{3}|\\bgsx-?r|\\byzf|\\byamaha r[1367]\\b",
+      "min_year": 1984,
+      "max_year": 2027
+    },
+    {
+      "name": "Harley/Indian",
+      "match": "\\bharley\\b|\\bsportster\\b|\\bindian (?:scout|chief|chieftain|ftr|motorcycle)",
+      "min_year": 1980,
+      "max_year": 2027
+    },
+    {
+      "name": "Other Honda",
+      "match": "\\bhonda\\b",
+      "min_year": 1980,
+      "max_year": 2027
+    },
+    {
+      "name": "Other Yamaha",
+      "match": "\\byamaha\\b",
+      "min_year": 1980,
+      "max_year": 2027
+    },
+    {
+      "name": "Other Kawasaki",
+      "match": "\\bkawasaki\\b",
+      "min_year": 1980,
+      "max_year": 2027
+    },
+    {
+      "name": "Other Suzuki",
+      "match": "\\bsuzuki\\b",
+      "min_year": 1980,
+      "max_year": 2027
+    },
+    {
+      "name": "European",
+      "match": "\\bbmw\\b|\\bducati\\b|\\btriumph\\b|\\baprilia\\b|\\bmoto guzzi\\b|\\bmv agusta\\b",
+      "min_year": 1980,
+      "max_year": 2027
+    }
   ],
-
-  "exclude": "\\b4x2\\b|\\b2wd\\b|hi-?rider|hi-?drive|workmate|single cab|wanted|parts only",
+  "exclude": "^\\s*(?:wanted|wtb|iso|looking for)\\b|wanted to buy|we buy (?:bikes|motorcycles)|cash for (?:bikes|motorcycles)|\\b(?:kick|knee|mobility|electric|push|razor) scooter|^[^\\n]*\\b(?:pocket bike|e-?bike|push ?bike|bicycle|power wheels|atv|utv|quad|four ?wheeler|4 ?wheeler|side by side|golf cart|generator|mower|outboard|jet ?ski|waverunner|snowmobile|civic|accord|cr-v|odyssey|pilot|pickup|truck|sedan|suv)\\b",
+  "exclude_brands": "(?<!not )(?<!not a )\\bchinese (?:bike|dirt|pit|motor|engine|brand|made)|honda clone|^[^\\n]*\\b(?:(?<!not )(?<!no )chinese|clone|knock-?off|tao ?tao|tao motor|coolster|apollo|ssr|lifan|zongshen|loncin|kayo|x-?pro|ice ?bear|roketa|rps|massimo|cf ?moto|qlink|sunl|vitacci|bashan|syx ?moto|baja (?:motorsports|warrior|doodle)|trailmaster|benelli)\\b",
   "require_any": "",
-
   "facebook": {
-    "city_slug": "perth",
-    "queries": ["toyota prado", "toyota hilux"],
-    "results_per_query": 150
+    "city_slug": "",
+    "queries": [
+      "dirt bike",
+      "dirt bike not running",
+      "motorcycle not running",
+      "motorcycle project",
+      "moped"
+    ],
+    "results_per_query": 80,
+    "full_ads": 0
   },
   "gumtree": {
-    "enabled": true,
+    "enabled": false,
     "region": "AU",
-    "location_id": "3008303",
-    "category_id": "18320",
-    "keywords": ["toyota prado", "toyota hilux"],
+    "location_id": "",
+    "category_id": "",
+    "keywords": [
+      "dirt bike",
+      "motorcycle not running",
+      "motorcycle project"
+    ],
     "max_items": 200
   },
-
-  "budget_usd": 4.0
+  "budget_usd": 4.0,
+  "distance_unit": "km"
 }

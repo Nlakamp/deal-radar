@@ -128,3 +128,9 @@ def test_salvage_can_be_a_pick_but_stolen_or_parting_out_cannot(costs):
     ads.append(bike("Honda CRF250R", "parting out, won't start", 60, flags=[]))
     profit.choose_picks(profit.add_profit(ads, costs))
     assert [r["price"] for r in ads if r["pick"]] == [50] and "salvage" in ads[-1]["why"] + ads[0]["why"]
+
+
+def test_a_possibly_stolen_bike_is_ranked_last(costs):
+    rows = [bike("Honda CRF250R", "won't start", 100), bike("Honda CRF250R", "runs great", 3000)]
+    rows[0]["risk"] = "hi"
+    assert [r["price"] for r in profit.add_profit(rows, costs)] == [3000, 100]
