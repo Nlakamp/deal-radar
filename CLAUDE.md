@@ -44,7 +44,8 @@ Open `index.html` for them (or tell them to double-click it). Then walk them thr
 - Each card: price, the green-to-red bar (where the price sits against the market, white tick = market price),
   km from home, accessories value, red flags.
 - Broken, cheap and no-km listings are kept on purpose (they may be worth fixing or parting out). The amber tag says what's
-  wrong. A red flag means be careful: possibly stolen, money owing, no title, scam wording. Those are never picks.
+  wrong. A red flag means be careful: possibly stolen, money owing, scam wording. Those are never picks.
+  No title or a salvage title is also red, but can still be a pick because the bike may be worth parting out.
 - The orange cards are the picks. Click any card to open it and see the accessories, the good signs and the red flags.
 
 Offer to:

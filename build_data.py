@@ -51,15 +51,15 @@ EXTRAS = [  # (regex, label, est. used value AUD) — rough resale value of the 
     (r"cargo barrier", "Cargo barrier", 150),
 ]
 FAULTS = [  # (regex, short label, severity 1-3) — things you can fix or part out. Labelled, never hidden.
-    (r"\bparts only|\bfor parts\b|\bparts (?:bike|or repair)|\bpart(?:ing|ed)?[- ]out\b|\bwrecking\b|\bdonor (?:bike|car)", "Parts only", 3),
+    (r"\bparts only|\bfor parts\b|\bparts (?:bike|or repair)|\bpart(?:ing|ed)?[- ]out\b|\bwrecking\b|\bdonor (?:bike|car)|\bparts machine\b|\b(?:whole or|sell(?:ing)? (?:it )?(?:for|as)) parts\b", "Parts only", 3),
     (r"\bneeds? (?:an? )?(?:new |full |complete )*(?:engine|motor|gearbox|transmission|top[- ]end|bottom[- ]end|piston|rings|crank|rebuil[dt])"
      r"|\bblown\b(?! (?:fork|seal|shock|fuse|bulb))|\bseized\b|\blocked up\b|\b(?:engine|motor|rod) knock|\bknocking\b|\b(?:no|low) compression"
      r"|\bspun bearing|\bbad (?:engine|motor|top[- ]end|bottom[- ]end)|\bblows? smoke|\bburn(?:s|ing) oil", "Engine trouble", 3),
     (r"\bnot (?:currently )?(?:running|starting)|\bnon[- ]?run(?:ning|ner)|\bisn't running|\bno (?:start|spark)\b"
      r"|\b(?:won't|doesn't|does not|will not|wouldn't|can't get it to|hasn't) (?:currently )?(?:run|start|turn over|crank|fire)\b|\bran when parked|\blast ran\b",
      "Not running", 3),
-    (r"\bmissing\b(?! (?:an? |the )?(?:title|paper|vin))|\bincomplete\b|\bbasket case|\bin (?:boxes|pieces)\b|\b(?:disassembled|taken apart)\b", "Missing parts", 2),
-    (r"\bcrash(?:ed)?\b(?![- ]?(?:bar|guard|cage|protect|pad))|\bwreck(?:ed)?\b|\blaid (?:it )?down\b|\b(?:been|was|got) dropped"
+    (r"\bmissing\b(?! (?:an? |the )?(?:title|paper|vin))|\bincomplete\b|\bbasket case|\bin (?:boxes|pieces)\b|\brolling chassis\b|\b(?:no|without (?:an? )?|minus (?:the )?) ?(?:engine|motor)\b(?! (?:issue|problem|knock|noise|light|leak|trouble|work|damage))|\b(?:disassembled|taken apart)\b", "Missing parts", 2),
+    (r"\bcrash(?:ed)?\b(?![- ]?(?:bar|guard|cage|protect|pad))|\bwreck(?:ed)?\b|\blaid (?:it )?(?:down|over)\b|\btotall?ed\b|\baccidents?\b|\bsmashed\b|\b(?:front|rear)[- ]end damage|\bcrash damage|\b(?:been|was|got) dropped"
      r"|\bbent (?:fork|frame|bar|handle|rim|wheel|sub)|\bcracked (?:frame|case|engine)", "Crash damage", 2),
     (r"\b(?:jumps|pops) out of|\bclutch (?:slips|is slipping|issue|problem)|\bslipping clutch|\bneeds? (?:a )?(?:new )?clutch|\bstuck in gear"
      r"|\b(?:won't|doesn't) shift|\b(?:gearbox|transmission) (?:issue|problem)", "Gearbox / clutch", 2),
@@ -72,7 +72,7 @@ FAULTS = [  # (regex, short label, severity 1-3) — things you can fix or part 
     (r"unregistered|\bnot registered|no rego|unrego|deregistered|expired (?:tags|registration|rego)", "Not registered", 1),
     (r"\bneeds? (?:new )?(?:tyres|tires)|\bneeds? (?:some |a little |a bit of |minor )?(?:work|tlc|love|fixing|repairs?)\b|minor repairs|\bfor repair\b|\brepairable\b", "Needs work", 1),
 ]
-FLAGS = [  # (regex, short label, severity 1-3) — reasons to be careful or walk away. These stop a listing being a pick.
+FLAGS = [  # (regex, short label, severity 1-3) — reasons to be careful or walk away. These stop a listing being a pick, except PAPERWORK.
     (r"\bstolen\b|\bno vin\b|\bvin (?:number )?(?:is |has been )?(?:removed|missing|scratched|ground|filed)"
      r"|\b(?:frame|serial) numbers? (?:is |are |has been )?(?:removed|missing|scratched|ground|filed)", "Possibly stolen", 3),
     (r"\bliens?\b(?! (?:release|has been released|satisf))|\bfinance owing|\bmoney (?:owing|owed)|\bstill owe|\bowed? on it\b|\b(?:under|still on) finance"
@@ -88,6 +88,7 @@ FLAGS = [  # (regex, short label, severity 1-3) — reasons to be careful or wal
     (r"egr delete|dpf delete|dpf removed|delete kit|\btuned?\b(?![- ]?up)|remap", "Deleted / tuned", 2),
     (r"\bswap\b|swaps|trade for", "Swap ad", 1),
 ]
+PAPERWORK = {"No title", "Written off / salvage"}      # shown in red, but still worth parting out, so still allowed as a pick
 GOOD = [(r"full service history|fsh\b|log ?books?|logbook|service history|toyota serviced", "Service history"),
         (r"one owner|1 owner|single owner", "One owner"),
         (r"timing belt (done|replaced|changed)|new timing belt|cambelt (done|replaced)", "Belt done"),
@@ -160,7 +161,7 @@ def reading_label(x):
 
 # "no rust", "never been crashed", "doesn't need work", "no leaks or rust" don't count as a fault
 NEGATED = (r"\b(?:no|zero|nil|without|free of|not|never|nothing|doesn't|don't|isn't)[ -]+"
-           r"(?:(?:any|a|an|the|been|is|was|ever|major|known|visible|real|signs? of|engine|motor|oil|electrical|mechanical|\w+ or)[ -]+)*$")
+           r"(?:(?:any|a|an|the|in|been|is|was|ever|major|known|visible|real|signs? of|engine|motor|oil|electrical|mechanical|\w+ or)[ -]+)*$")
 
 
 def hit(rx, low):
@@ -294,7 +295,7 @@ def build_rows(fb, gt):
         mine = [r for r in rows if r["model"] == m]
         for r in mine:
             r["fair"] = None
-        clean = [r for r in mine if r["year"] and not any(s >= 3 for _, s in r["faults"] + r["flags"])]
+        clean = [r for r in mine if r["year"] and not any(s >= 3 or lab in PAPERWORK for lab, s in r["faults"] + r["flags"])]
         if len(clean) < 6:
             if mine:
                 print(f"{m}: only {len(clean)} clean listings, too few for a market price. All {len(mine)} are still shown.")
@@ -321,17 +322,19 @@ def build_rows(fb, gt):
         s -= max(0, ((r["km"] or 0) - 250000) / 100000) * 0.8
         s -= 0.6 if r["gb"] == "Manual" else 0
         r["score"] = round(max(1, min(9.8, s)), 1)
-        r["risk"] = "hi" if sev >= 3 else "md" if sev >= 1 or (r["km"] or 0) > 300000 else "lo"
+        danger = sum(s for lab, s in r["flags"] if lab not in PAPERWORK)
+        r["risk"] = "hi" if danger >= 3 else "md" if danger >= 1 or (r["km"] or 0) > 300000 else "lo"
 
     rows.sort(key=lambda r: -r["score"])
     for r in rows:
         # a broken one is cheap for a reason; a "perfect" one at this price needs explaining
-        if r["fair"] and r["price"] < 0.65 * r["fair"] and not any(s >= 2 for _, s in r["faults"]):
+        if r["fair"] and r["price"] < 0.65 * r["fair"] and not any(s >= 2 for _, s in r["faults"]) \
+                and "Written off / salvage" not in [lab for lab, _ in r["flags"]]:
             r["flags"].append(("Too cheap, ask why", 2))
             r["risk"] = "md" if r["risk"] == "lo" else r["risk"]
 
     def worth_it(r):      # the more that's wrong, the further under a working one it has to be (up to half price)
-        return r["fair"] and r["delta"] > r["fair"] * min(0.5, 0.1 * sum(s for _, s in r["faults"]))
+        return r["fair"] and r["delta"] > r["fair"] * min(0.5, 0.1 * sum(s for lab, s in r["faults"] + r["flags"] if (lab, s) in r["faults"] or lab in PAPERWORK))
 
     picks = [r for r in rows if r["risk"] == "lo" and worth_it(r) and (r["km"] or 0) < 320000][:8]
     for r in rows:
@@ -339,6 +342,7 @@ def build_rows(fb, gt):
         why = []
         if r["faults"]:
             why.append(r["faults"][0][0].lower())
+        why += [lab.lower() for lab, _ in r["flags"] if lab in PAPERWORK]
         if (r["delta"] or 0) > 500:
             why.append(f"${r['delta']:,.0f} under " + ("a working one" if r["faults"] else "market"))
         if r["good"]:
