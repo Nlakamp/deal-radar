@@ -250,6 +250,11 @@ def build_rows(fb, gt):
     """Raw listings in, scored rows out (best first)."""
     rows, seen = [], set()
     fbn = sorted((norm_fb(r) for r in fb), key=lambda r: r["desc"] == "")
+    twins = {}
+    for x in fbn:                                 # a full ad lacks some fields its search result had (e.g. km)
+        first = twins.setdefault(x["id"], x)
+        for k in ("km", "img", "suburb", "price"):
+            first[k] = first[k] or x[k]
     for x in fbn + [norm_gt(r) for r in gt]:
         if x["id"] in seen or x["sold"]:
             continue

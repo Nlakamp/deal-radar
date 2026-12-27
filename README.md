@@ -114,7 +114,8 @@ Your search lives in **`config.json`**:
     { "name": "Hilux", "match": "hilux", "min_year": 2005, "max_year": 2022 }
   ],
   "exclude": "\\b4x2\\b|\\b2wd\\b|wanted|parts only",               // deal-breakers
-  "facebook": { "city_slug": "perth", "queries": ["toyota prado", "toyota hilux"], "results_per_query": 150 },
+  "facebook": { "city_slug": "perth", "queries": ["toyota prado", "toyota hilux"], "results_per_query": 150,
+                "full_ads": 40 },                                     // read the whole ad for the 40 most promising (0 = off)
   "gumtree":  { "enabled": true, "location_id": "3008303", "keywords": ["toyota prado", "toyota hilux"], "max_items": 200 },
   "budget_usd": 4.0                                                     // the run refuses to start above this
 }
@@ -149,7 +150,8 @@ Try it free on made-up bikes: `python profit.py samples/bikes.json`
 | Apify account | **Free**, with US$5 of usage included every month |
 | A Facebook Marketplace listing | ~US$0.006 |
 | A Gumtree listing | ~US$0.002 |
-| **A typical search** (300 Facebook + 200 Gumtree) | **~US$2.20**, inside the free credit |
+| Reading one full Facebook ad (description) | ~US$0.0124 |
+| **A typical search** (300 Facebook + 200 Gumtree + 40 full ads) | **~US$2.70**, inside the free credit |
 | Claude | A Pro plan or higher, for the Claude app's Code tab |
 
 ## 🔒 Safe by design
